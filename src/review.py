@@ -109,7 +109,8 @@ def diff_tokens(diff: str) -> int:
 
 def review_reserve(mode: str, diff: str, author_context: int) -> int:
     """Tokens to keep back for one review round plus the revision it may cause."""
-    if mode == "none":
+    # With no diff yet there is nothing to review, so the author keeps the whole budget.
+    if mode == "none" or not diff.strip():
         return 0
     estimate = RESERVE_PER_CONTEXT * author_context
     if mode == "reviewer":
