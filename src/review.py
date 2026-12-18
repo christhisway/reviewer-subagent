@@ -19,6 +19,12 @@ The agent's run() calls review_and_revise() after the author's loop finishes, wi
                                          change the author's files
 Both ask_* callables spend their tokens into the shared Budget as they go, so the cap holds
 mid-call; the tokens they return are only logged.
+
+Review reserve (B and C only; A keeps the whole cap): while the author works, it stops
+once the next request would eat into review_reserve() tokens, recomputed every step from
+the current diff and the author's context size. The reserve covers one review round and
+its revision. A second round (C) runs only if a fresh reserve still fits. The constants
+below are first guesses; refit them on dev review logs only, then freeze for held-out.
 """
 
 from __future__ import annotations
@@ -31,6 +37,17 @@ from dataclasses import dataclass, field
 
 MAX_ROUNDS = 2
 MODES = ("none", "self", "reviewer")
+REVIEWER_MAX_STEPS = 12  # a fresh reviewer explores; this keeps one review from costing 80k
+
+# reserve = clamp(BASE + PER_DIFF_TOKEN * diff_tokens + PER_CONTEXT * author_context)
+# BASE and PER_DIFF_TOKEN are the reviewer's cost (reading code, resending the diff each
+# step); PER_CONTEXT is the author's revision, which resends its whole conversation.
+RESERVE_BASE = 25_000
+RESERVE_PER_DIFF_TOKEN = 8
+RESERVE_PER_CONTEXT = 2
+RESERVE_MIN = 15_000
+RESERVE_MAX = 60_000
+CHARS_PER_TOKEN = 4
 
 REVIEW_FORMAT = (
     "Reply with one line per real problem, each starting 'DEFECT:' and naming the file and "
@@ -86,6 +103,20 @@ def review_mode() -> str:
     return mode
 
 
+def diff_tokens(diff: str) -> int:
+    return len(diff) // CHARS_PER_TOKEN
+
+
+def review_reserve(mode: str, diff: str, author_context: int) -> int:
+    """Tokens to keep back for one review round plus the revision it may cause."""
+    if mode == "none":
+        return 0
+    estimate = RESERVE_PER_CONTEXT * author_context
+    if mode == "reviewer":
+        estimate += RESERVE_BASE + RESERVE_PER_DIFF_TOKEN * diff_tokens(diff)
+    return max(RESERVE_MIN, min(RESERVE_MAX, estimate))
+
+
 def parse_review(text: str) -> list[str]:
     if text.strip().upper().startswith("NO DEFECT FOUND"):
         return []
@@ -112,7 +143,7 @@ async def review_and_revise(
     get_diff: Callable[[], Awaitable[str]],
     ask_author: Callable[[str], Awaitable[tuple[str, int]]],
     ask_reviewer: Callable[[str], Awaitable[tuple[str, int]]],
-    min_tokens_for_round: int = 20_000,
+    author_context: Callable[[], int],
 ) -> None:
     mode = review_mode()
     pre_review_diff = await get_diff()
@@ -121,18 +152,30 @@ async def review_and_revise(
         return
     rounds = 1 if mode == "self" else MAX_ROUNDS
     for r in range(1, rounds + 1):
-        if budget.remaining < min_tokens_for_round:
+        diff = await get_diff()
+        context = author_context()
+        reserve = review_reserve(mode, diff, context)
+        sizes = {"diff_tokens": diff_tokens(diff), "author_context": context, "reserve": reserve}
+        # Round 1 runs on whatever the author left, since the reserve was kept for it.
+        reason = (
+            "empty_diff"
+            if not diff.strip()
+            else "budget"
+            if budget.remaining <= 0 or (r > 1 and budget.remaining < reserve)
+            else None
+        )
+        if reason is not None:
             _log(
                 {
                     "event": "skipped_round",
                     "round": r,
-                    "reason": "budget",
+                    "reason": reason,
+                    **sizes,
                     "used": dict(budget.used),
                 }
             )
             break
         t0 = time.time()
-        diff = await get_diff()
         if mode == "self":
             text, tok = await ask_author(SELF_REVIEW_PROMPT.format(diff=diff))
         else:
@@ -145,6 +188,7 @@ async def review_and_revise(
                 "round": r,
                 "defects": defects,
                 "review_tokens": tok,
+                **sizes,
                 "secs": round(time.time() - t0, 1),
                 "used": dict(budget.used),
             }

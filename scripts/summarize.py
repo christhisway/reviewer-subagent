@@ -32,6 +32,7 @@ NAMES = {"A": "A: no review", "B": "B: self-review", "C": "C: reviewer"}
 MODES = {"A": "none", "B": "self", "C": "reviewer"}
 # Harbor redacts TOKEN_CAP's value in logs, so the number may read [REDACTED].
 CAP_MESSAGE = re.compile(r"Stopped early: the \S+-token cap was reached")
+RESERVE_MESSAGE = re.compile(r"Stopped early: the author stopped to leave \d+ tokens for review")
 
 
 @dataclass
@@ -50,6 +51,7 @@ class Trial:
     budget_used: int = 0
     reviewer_tokens: int = 0
     cap_hit: bool = False
+    reserve_hit: bool = False
     wall_secs: float = 0.0
     review_rounds: int = 0
     skipped_rounds: int = 0
@@ -96,7 +98,9 @@ def read_trial(path: Path, split: str, condition: str, job: str) -> Trial:
     )
     trajectory = path / "agent" / "trajectory.json"
     if trajectory.is_file():
-        trial.cap_hit = bool(CAP_MESSAGE.search(trajectory.read_text(errors="replace")))
+        text = trajectory.read_text(errors="replace")
+        trial.cap_hit = bool(CAP_MESSAGE.search(text))
+        trial.reserve_hit = bool(RESERVE_MESSAGE.search(text))
     log = path / "agent" / "review_log.jsonl"
     if log.is_file():
         for line in log.read_text().splitlines():
@@ -152,8 +156,8 @@ def median(values: list[float]) -> float:
 def condition_table(trials: list[Trial]) -> list[str]:
     rows = [
         "| Version | Success | Range across attempts | Trials (errors) | Median tokens / task "
-        "| Median wall time | Avg review rounds | Hit the cap |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Median wall time | Avg review rounds | Hit the cap | Author stopped for reserve |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for c in "ABC":
         mine = [t for t in trials if t.condition == c]
@@ -172,7 +176,8 @@ def condition_table(trials: list[Trial]) -> list[str]:
             f"| {len(mine)} ({errors}) | {median([t.tokens for t in mine]):,.0f} "
             f"| {median([t.wall_secs for t in mine]) / 60:.1f} min "
             f"| {statistics.mean(t.review_rounds for t in mine):.2f} "
-            f"| {pct(sum(t.cap_hit for t in mine), len(mine))} |"
+            f"| {pct(sum(t.cap_hit for t in mine), len(mine))} "
+            f"| {pct(sum(t.reserve_hit for t in mine), len(mine))} |"
         )
     return rows
 
