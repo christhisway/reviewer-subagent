@@ -14,7 +14,7 @@ three conditions. Whatever the reviewer spends comes out of what the author can 
 
 The agent's run() calls review_and_revise() after the author's loop finishes, with:
   get_diff()                        -> the current git diff in context.cwd
-  ask_author(prompt) -> (text, tokens)   continue the author's own conversation
+  ask_author(prompt, use_tools) -> (text, tokens)   continue the author's own conversation
   ask_reviewer(prompt) -> (text, tokens) a NEW conversation (fresh context) that cannot
                                          change the author's files
 Both ask_* callables spend their tokens into the shared Budget as they go, so the cap holds
@@ -22,9 +22,11 @@ mid-call; the tokens they return are only logged.
 
 Review reserve (B and C only; A keeps the whole cap): while the author works, it stops
 once the next request would eat into review_reserve() tokens, recomputed every step from
-the current diff and the author's context size. The reserve covers one review round and
-its revision. A second round (C) runs only if a fresh reserve still fits. The constants
-below are first guesses; refit them on dev review logs only, then freeze for held-out.
+the author's context size. The reserve covers one review round and its revision. A second
+round (C) runs only if a fresh reserve still fits. B's self-review is one request without
+tools (it rereads the diff); C's reviewer has a token allowance and must give its verdict,
+without tools, once the allowance is nearly spent. Constants refit on dev (Dec 18) from
+the first B and C runs; freeze them before held-out.
 """
 
 from __future__ import annotations
@@ -37,16 +39,21 @@ from dataclasses import dataclass, field
 
 MAX_ROUNDS = 2
 MODES = ("none", "self", "reviewer")
-REVIEWER_MAX_STEPS = 12  # a fresh reviewer explores; this keeps one review from costing 80k
+REVIEWER_MAX_STEPS = 12  # a backstop; REVIEWER_TOKENS is what usually ends a review
+# Dev reviews cost 40-68k when left to explore; an allowance keeps them predictable.
+REVIEWER_TOKENS = 35_000
+REVIEWER_WRAP_UP = (
+    "Your review budget is nearly spent. Give your verdict now, in the format requested, "
+    "from what you have seen so far."
+)
 
-# reserve = clamp(BASE + PER_DIFF_TOKEN * diff_tokens + PER_CONTEXT * author_context)
-# BASE and PER_DIFF_TOKEN are the reviewer's cost (reading code, resending the diff each
-# step); PER_CONTEXT is the author's revision, which resends its whole conversation.
-RESERVE_BASE = 25_000
-RESERVE_PER_DIFF_TOKEN = 8
-RESERVE_PER_CONTEXT = 2
+# C: reserve = REVIEWER_TOKENS + REVISE_CONTEXTS * author_context
+# B: reserve = (1 + REVISE_CONTEXTS) * author_context  (one self-review request, then revise)
+# Dev revisions cost 2-3x the author's context, since each request resends its conversation.
+# Diff size predicted nothing on dev (all diffs were 250-1,100 tokens), so it's only logged.
+REVISE_CONTEXTS = 2
 RESERVE_MIN = 15_000
-RESERVE_MAX = 60_000
+RESERVE_MAX = 75_000
 CHARS_PER_TOKEN = 4
 
 REVIEW_FORMAT = (
@@ -112,10 +119,8 @@ def review_reserve(mode: str, diff: str, author_context: int) -> int:
     # With no diff yet there is nothing to review, so the author keeps the whole budget.
     if mode == "none" or not diff.strip():
         return 0
-    estimate = RESERVE_PER_CONTEXT * author_context
-    if mode == "reviewer":
-        estimate += RESERVE_BASE + RESERVE_PER_DIFF_TOKEN * diff_tokens(diff)
-    return max(RESERVE_MIN, min(RESERVE_MAX, estimate))
+    review = REVIEWER_TOKENS if mode == "reviewer" else author_context
+    return max(RESERVE_MIN, min(RESERVE_MAX, review + REVISE_CONTEXTS * author_context))
 
 
 def parse_review(text: str) -> list[str]:
@@ -142,7 +147,7 @@ async def review_and_revise(
     issue: str,
     budget: Budget,
     get_diff: Callable[[], Awaitable[str]],
-    ask_author: Callable[[str], Awaitable[tuple[str, int]]],
+    ask_author: Callable[[str, bool], Awaitable[tuple[str, int]]],
     ask_reviewer: Callable[[str], Awaitable[tuple[str, int]]],
     author_context: Callable[[], int],
 ) -> None:
@@ -178,7 +183,7 @@ async def review_and_revise(
             break
         t0 = time.time()
         if mode == "self":
-            text, tok = await ask_author(SELF_REVIEW_PROMPT.format(diff=diff))
+            text, tok = await ask_author(SELF_REVIEW_PROMPT.format(diff=diff), False)
         else:
             text, tok = await ask_reviewer(REVIEWER_PROMPT.format(issue=issue, diff=diff))
         defects = parse_review(text)
@@ -197,7 +202,7 @@ async def review_and_revise(
         if not defects:
             break
         text, tok = await ask_author(
-            REVISE_PROMPT.format(defects="\n".join(f"- {d}" for d in defects))
+            REVISE_PROMPT.format(defects="\n".join(f"- {d}" for d in defects)), True
         )
         _log({"event": "revise", "round": r, "revise_tokens": tok, "used": dict(budget.used)})
     _log({"event": "final", "mode": mode, "diff": await get_diff(), "used": dict(budget.used)})

@@ -74,11 +74,15 @@ C reaches at least [X + 20]% on the held-out tasks within the same token cap, an
      - C: a new conversation with only the shell tool, working in a scratch copy of the repo, so
        nothing it runs can change the author's files. Up to 2 review/revise rounds.
      - Review reserve (B and C only): while working, the author stops before it would eat into
-       a reserve recomputed every step: clamp(25k + 8 x diff tokens + 2 x author context, 15k, 60k)
-       for C, clamp(2 x author context, 15k, 60k) for B. It covers one review round and its
-       revision; a second C round runs only if a fresh reserve still fits. Constants fitted on
-       dev review logs, frozen before held-out. [Report how often the author stopped for it.]
-     - No review when the diff is empty; the reviewer gets at most 12 steps.
+       a reserve recomputed every step from its context size (each request resends the whole
+       conversation): C keeps 35k + 2 x author context, B keeps 3 x author context, both
+       clamped to 15k-75k, and nothing while the diff is empty. It covers one review round and
+       its revision; a second C round runs only if a fresh reserve still fits.
+     - B's self-review is one request without tools. C's reviewer has a 35k-token allowance (and
+       12 steps); when it's nearly spent, it must give its verdict without tools.
+     - Refit on dev (Dec 18): first-guess C reviews explored for 40-68k, revisions cost 2-3x the
+       author's context, and diff size (250-1,100 tokens) predicted nothing. Frozen before held-out.
+       [Report how often the author stopped for the reserve.]
      - Every review, revision and the final diff go to review_log.jsonl in each trial's agent/ folder. -->
 
 [The review step: what the reviewer sees (the issue and the diff), what tools it has (read files, grep, run tests, no editing), the feedback format (one DEFECT line per problem, or NO DEFECT FOUND), and how the author responds.]
