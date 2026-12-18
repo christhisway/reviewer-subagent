@@ -30,7 +30,8 @@ JOB_DIR = re.compile(r"^(dev|held_out)_(A_no_review|B_self_review|C_reviewer)__"
 CONDITIONS = {"A_no_review": "A", "B_self_review": "B", "C_reviewer": "C"}
 NAMES = {"A": "A: no review", "B": "B: self-review", "C": "C: reviewer"}
 MODES = {"A": "none", "B": "self", "C": "reviewer"}
-CAP_MESSAGE = re.compile(r"Stopped early: the (\d+)-token cap was reached")
+# Harbor redacts TOKEN_CAP's value in logs, so the number may read [REDACTED].
+CAP_MESSAGE = re.compile(r"Stopped early: the \S+-token cap was reached")
 
 
 @dataclass
