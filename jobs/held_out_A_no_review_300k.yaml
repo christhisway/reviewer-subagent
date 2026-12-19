@@ -1,0 +1,45 @@
+# Condition A: the current agent, unchanged (REVIEW_MODE=none), held_out tasks. Second budget: 300k tokens.
+# Run from the course evals/ folder, with j1-repo sitting next to it:
+#   uv run --locked harbor run -c ../j1-repo/jobs/held_out_A_no_review_300k.yaml
+# Fields checked against Harbor 0.24.0 (the version evals/ pins).
+jobs_dir: ../j1-repo/runs        # outside evals/jobs, so make clean can't delete results
+n_attempts: 3
+n_concurrent_trials: 2          # SWE-bench containers want 4 GB each; raise if Docker has room
+retry:
+  max_retries: 0
+environment:
+  type: docker
+datasets:
+  - name: swebench-verified
+    version: "1.0"
+    task_names:
+      - astropy__astropy-14369
+      - django__django-11885
+      - django__django-12325
+      - django__django-12406
+      - django__django-13344
+      - django__django-14376
+      - django__django-14631
+      - django__django-15561
+      - django__django-16263
+      - matplotlib__matplotlib-25479
+      - mwaskom__seaborn-3187
+      - pydata__xarray-3095
+      - pylint-dev__pylint-4551
+      - pylint-dev__pylint-4604
+      - pytest-dev__pytest-5840
+      - scikit-learn__scikit-learn-12682
+      - sphinx-doc__sphinx-7462
+      - sphinx-doc__sphinx-8548
+      - sympy__sympy-17318
+      - sympy__sympy-22080
+agents:
+  - import_path: eval_adapters.local:LocalCliAgent
+    model_name: openai/gpt-5.6-luna    # same deployment in all three conditions
+    kwargs:
+      agent: webp_leonscottkennedy                  # your registered agents590 name
+      package_path: ../590_agents
+      env_file: ../590_agents/.env
+    env:
+      REVIEW_MODE: none
+      TOKEN_CAP: "300000"        # second budget (Dec 19): same total cap in all three

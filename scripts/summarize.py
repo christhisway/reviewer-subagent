@@ -2,8 +2,10 @@
 
     python3 scripts/summarize.py [runs_dir] [out_dir]      # defaults: runs/ results/
 
-Only job folders started by scripts/run_job.sh count (named <split>_<condition>__<time>),
-so smoke tests and other ad hoc runs are left out. Writes to out_dir:
+Only job folders started by scripts/run_job.sh count (named <split>_<condition>__<time>,
+or <split>_<condition>_300k__<time> for the second budget; Harbor masks TOKEN_CAP in the
+saved config, so the budget comes from the name), so smoke tests and other ad hoc runs
+are left out. Writes to out_dir:
   trials.csv            one row per trial
   summary.md            the section 5 and 7 tables, per split, plus paired differences
   per_task.md           success per task and condition (backup slide)
@@ -26,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-JOB_DIR = re.compile(r"^(dev|held_out)_(A_no_review|B_self_review|C_reviewer)__")
+JOB_DIR = re.compile(r"^(dev|held_out)_(A_no_review|B_self_review|C_reviewer)(?:_(300k))?__")
 CONDITIONS = {"A_no_review": "A", "B_self_review": "B", "C_reviewer": "C"}
 NAMES = {"A": "A: no review", "B": "B: self-review", "C": "C: reviewer"}
 MODES = {"A": "none", "B": "self", "C": "reviewer"}
@@ -38,6 +40,7 @@ RESERVE_MESSAGE = re.compile(r"Stopped early: the author stopped to leave \d+ to
 @dataclass
 class Trial:
     split: str
+    budget: str
     condition: str
     job: str
     task: str
@@ -77,7 +80,7 @@ def _secs(start: str | None, end: str | None) -> float:
     return (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
 
 
-def read_trial(path: Path, split: str, condition: str, job: str) -> Trial:
+def read_trial(path: Path, split: str, budget: str, condition: str, job: str) -> Trial:
     result = json.loads((path / "result.json").read_text())
     mode = (result.get("config", {}).get("agent", {}).get("env") or {}).get("REVIEW_MODE")
     if mode != MODES[condition]:
@@ -86,6 +89,7 @@ def read_trial(path: Path, split: str, condition: str, job: str) -> Trial:
     rewards = (result.get("verifier_result") or {}).get("rewards") or {}
     trial = Trial(
         split=split,
+        budget=budget,
         condition=condition,
         job=job,
         task=result["task_name"],
@@ -131,18 +135,18 @@ def read_runs(runs: Path) -> list[Trial]:
         match = JOB_DIR.match(job.name)
         if not match:
             continue
-        split, condition = match[1], CONDITIONS[match[2]]
+        split, condition, budget = match[1], CONDITIONS[match[2]], match[3] or "200k"
         for path in sorted(p for p in job.iterdir() if (p / "result.json").is_file()):
-            trial = read_trial(path, split, condition, job.name)
+            trial = read_trial(path, split, budget, condition, job.name)
             if trial.task not in split_tasks[split]:
                 raise SystemExit(f"{path}: {trial.task} is not in tasks/{split}.txt")
             trials.append(trial)
-    # Attempt n is the nth trial of a task in that split and condition, by start time,
+    # Attempt n is the nth trial of a task in that split, budget and condition, by start time,
     # across however many job folders it took.
-    groups: dict[tuple[str, str, str], list[Trial]] = defaultdict(list)
+    groups: dict[tuple[str, str, str, str], list[Trial]] = defaultdict(list)
     for trial in trials:
         if not trial.infra:
-            groups[(trial.split, trial.condition, trial.task)].append(trial)
+            groups[(trial.split, trial.budget, trial.condition, trial.task)].append(trial)
     for group in groups.values():
         for n, trial in enumerate(sorted(group, key=lambda t: t.started_at), 1):
             trial.attempt = n
@@ -186,13 +190,18 @@ def condition_table(trials: list[Trial]) -> list[str]:
     return rows
 
 
-def paired_difference(trials: list[Trial], a: str, b: str, seed: int = 590) -> str | None:
-    """Mean per-task success of b minus a, with a bootstrap 95% interval over tasks."""
+def paired_difference(
+    trials: list[Trial], a: str, b: str, key: str = "condition", seed: int = 590
+) -> str | None:
+    """Mean per-task success of b minus a, with a bootstrap 95% interval over tasks.
+
+    a and b are values of the Trial field named by key (a condition, or a budget).
+    """
     rate: dict[str, dict[str, float]] = defaultdict(dict)
     for c in (a, b):
         per_task: dict[str, list[bool]] = defaultdict(list)
         for t in trials:
-            if t.condition == c:
+            if getattr(t, key) == c:
                 per_task[t.task].append(t.solved)
         for task, solved in per_task.items():
             rate[task][c] = sum(solved) / len(solved)
@@ -245,6 +254,37 @@ def per_task_table(trials: list[Trial]) -> list[str]:
         ]
         rows.append(f"| {task} | {' | '.join(marks)} |")
     return rows
+
+
+def budget_table(trials: list[Trial]) -> list[str]:
+    rows = ["| Version | 200k | 300k | Change, paired by task (95% interval) |", "|---|---|---|---|"]
+    for c in "ABC":
+        cells = []
+        for budget in ("200k", "300k"):
+            mine = [t for t in trials if t.condition == c and t.budget == budget]
+            cells.append(pct(sum(t.solved for t in mine), len(mine)) if mine else "–")
+        diff = paired_difference([t for t in trials if t.condition == c], "200k", "300k", "budget")
+        change = diff.split("|")[2].strip() + " (" + diff.split("|")[3].strip() + ")" if diff else "–"
+        rows.append(f"| {NAMES[c]} | {cells[0]} | {cells[1]} | {change} |")
+    return rows
+
+
+EXPECTED_ATTEMPTS = {"held_out": 3, "dev": 1}
+
+
+def missing_attempts(trials: list[Trial], infra: list[Trial]) -> list[str]:
+    """Tasks with fewer valid trials than planned, in a split, budget and condition run so far."""
+    have: dict[tuple[str, str, str, str], int] = defaultdict(int)
+    for t in trials:
+        have[(t.split, t.budget, t.condition, t.task)] += 1
+    out: list[str] = []
+    for t in infra:
+        key = (t.split, t.budget, t.condition, t.task)
+        if have[key] < EXPECTED_ATTEMPTS[t.split]:
+            out.append(f"- {t.split} {t.budget} {t.condition}: {t.task} has {have[key]} "
+                       f"of {EXPECTED_ATTEMPTS[t.split]} (failed in {t.job})")
+            have[key] = EXPECTED_ATTEMPTS[t.split]  # list each task once
+    return out
 
 
 LABEL_FIELDS = ["trial", "condition", "task", "round", "defect", "real", "fixed", "note"]
@@ -309,31 +349,41 @@ def main() -> None:
     trials = [t for t in trials if not t.infra]
     per_task = ["# Success per task (solved / attempts)"]
     for split in ("held_out", "dev"):
-        mine = [t for t in trials if t.split == split]
-        if not mine:
-            continue
-        lines += ["", f"## {split.replace('_', '-')} tasks", "", *condition_table(mine)]
-        pairs = [p for p in (paired_difference(mine, *ab) for ab in ("AC", "BC", "AB")) if p]
-        if pairs:
-            lines += [
-                "",
-                "Paired by task (each task's success rate across its attempts), with a "
-                "bootstrap 95% interval over tasks:",
-                "",
-                "| Difference | Mean | 95% interval | Tasks |",
-                "|---|---|---|---|",
-                *pairs,
-            ]
-        if any(t.condition in "BC" for t in mine):
-            lines += ["", "### Review quality", "", *review_quality(mine, labels)]
-        per_task += ["", f"## {split.replace('_', '-')}", "", *per_task_table(mine)]
+        for budget in ("200k", "300k"):
+            mine = [t for t in trials if t.split == split and t.budget == budget]
+            if not mine:
+                continue
+            title = f"{split.replace('_', '-')} tasks, {budget} budget"
+            lines += ["", f"## {title}", "", *condition_table(mine)]
+            pairs = [p for p in (paired_difference(mine, *ab) for ab in ("AC", "BC", "AB")) if p]
+            if pairs:
+                lines += [
+                    "",
+                    "Paired by task (each task's success rate across its attempts), with a "
+                    "bootstrap 95% interval over tasks:",
+                    "",
+                    "| Difference | Mean | 95% interval | Tasks |",
+                    "|---|---|---|---|",
+                    *pairs,
+                ]
+            if any(t.condition in "BC" for t in mine):
+                lines += ["", "### Review quality", "", *review_quality(mine, labels)]
+            per_task += ["", f"## {title}", "", *per_task_table(mine)]
+        budgets = {t.budget for t in trials if t.split == split}
+        if len(budgets) > 1:
+            lines += ["", f"## {split.replace('_', '-')} tasks: 200k vs 300k", "", *budget_table(
+                [t for t in trials if t.split == split]
+            )]
     if infra:
         lines += [
             "",
-            "## Infrastructure failures (left out; rerun these)",
+            "## Infrastructure failures (left out)",
             "",
             *[f"- {t.job}: {t.trial} ({t.exception})" for t in infra],
         ]
+    missing = missing_attempts(trials, infra)
+    if missing:
+        lines += ["", "## Missing attempts (scripts/rerun_infra.py runs/<job>)", "", *missing]
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     (out / "per_task.md").write_text("\n".join(per_task) + "\n")
     print((out / "summary.md").read_text())

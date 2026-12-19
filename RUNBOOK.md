@@ -86,3 +86,18 @@ To preview any job for free, add --print-config: bash scripts/run_job.sh dev_A_n
 Writes results/summary.md (the writeup's tables, with paired differences), per_task.md,
 trials.csv, and defects_to_label.csv. Fill in `real` and `fixed` (y/n) for each DEFECT line,
 then rerun to get the review-quality table; labels already filled in are kept.
+
+## 7. Second budget (Dec 19) and reruns
+Held-out runs at two equal budgets, 200k and 300k, each with 3 attempts. The 300k jobs are
+jobs/held_out_*_300k.yaml; summarize.py reads the budget from the job folder name.
+
+    bash scripts/run_job.sh held_out_A_no_review_300k
+    bash scripts/run_job.sh held_out_B_self_review_300k
+    bash scripts/run_job.sh held_out_C_reviewer_300k
+
+Trials that fail before the agent runs (Docker build timeouts on GitHub downloads) are left
+out of the tables; summary.md lists the missing attempts. Rerun them with:
+
+    python3 scripts/rerun_infra.py runs/<job folder>      # --dry-run prints the command
+
+Every held-out run uses the agent frozen at the 590_agents tag `heldout-frozen`.
