@@ -100,4 +100,6 @@ out of the tables; summary.md lists the missing attempts. Rerun them with:
 
     python3 scripts/rerun_infra.py runs/<job folder>      # --dry-run prints the command
 
-Every held-out run uses the agent frozen at the 590_agents tag `heldout-frozen`.
+Every held-out run uses the agent frozen at the 590_agents tag `heldout-frozen` (0aa1d3b),
+except the first 57 trials of A at 200k (held_out_A_no_review__2026-12-18__17-25-03), which
+ran on 4ec0c7a; the only difference is the cap check counting the last request's output.

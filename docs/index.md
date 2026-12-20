@@ -36,7 +36,7 @@ A reviewer with a fresh context (C) raises the pass rate over the current agent 
 The agent is the one I built for the course (webp_leonscottkennedy in 590_agents), so A is the agent exactly as it was before this project, apart from now stopping at the token cap. Each task runs in its own SWE-bench Docker container through Harbor 0.24.0 and the course evals adapter. The reward is 1.0 when the task's hidden tests pass and 0.0 otherwise.
 
 - **Model:** gpt-5.6-luna (UNC Azure deployment), the same in all three versions and both budgets
-- **Agent:** a tool loop over the Responses API with a `shell` tool, at most 50 model steps. The review step is in `review.py` (590_agents/src/agents590/webp_leonscottkennedy/, copied to `src/review.py` here). Every held-out run uses the agent frozen at git tag `heldout-frozen`.
+- **Agent:** a tool loop over the Responses API with a `shell` tool, at most 50 model steps. The review step is in `review.py` (590_agents/src/agents590/webp_leonscottkennedy/, copied to `src/review.py` here). Every held-out run uses the agent frozen at git tag `heldout-frozen` (commit 0aa1d3b), except the first 57 trials of A at 200k, which ran just before it on commit 4ec0c7a. The two differ only in the check before each request: the earlier one allowed for the last request's input but not its output, so near the cap it could make one more request. The review step is identical, and A doesn't use it.
 - **Budget per task:** 200,000 or 300,000 tokens in total, author plus reviewer. A token here is an input token (cached ones included) or an output token of any model request, which is also what Harbor reports. Time limit: 3,000 seconds for the agent and 3,000 for the tests.
 
 ### Tasks
@@ -174,6 +174,8 @@ PLACEHOLDER: did C meet the target at either budget? What the evidence supports,
 
 ### Trade-offs and limits
 - **Equal budget squeezes the author.** In B and C the author stops early to leave a reserve; report how often that happened and whether it cost solves A got. [from the "Stopped for reserve" column]
+- **The cap is checked before each request, not enforced exactly.** The check allows for the last request's input and output but not new tool output, so a trial can end slightly over its cap: [n] of 360 held-out trials did, by at most [x] tokens. [From results/trials.csv.]
+- **A at 200k mostly ran one commit before the freeze** (see section 4); its cap check was slightly looser, which if anything favours A.
 - **The second budget was added after seeing held-out A.** It was set before any held-out B or C run and applied to all three versions, but it wasn't in the original plan.
 - **Small sample:** 20 held-out tasks, so one task moves a version's success rate by 5 points; the paired intervals in section 7 show how uncertain each difference is.
 - **12 of 30 tasks are django;** results may not carry over to other repos or models.
