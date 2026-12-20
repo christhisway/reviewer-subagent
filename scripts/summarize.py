@@ -33,6 +33,8 @@ CONDITIONS = {"A_no_review": "A", "B_self_review": "B", "C_reviewer": "C"}
 NAMES = {"A": "A: no review", "B": "B: self-review", "C": "C: reviewer"}
 MODES = {"A": "none", "B": "self", "C": "reviewer"}
 # Harbor redacts TOKEN_CAP's value in logs, so the number may read [REDACTED].
+# A network failure talking to the model ends the agent's run without saying anything about it.
+NETWORK_MESSAGE = re.compile(r"Stopped early: the model request failed \((APIConnectionError|APITimeoutError)")
 CAP_MESSAGE = re.compile(r"Stopped early: the \S+-token cap was reached")
 RESERVE_MESSAGE = re.compile(r"Stopped early: the author stopped to leave \d+ tokens for review")
 
@@ -48,7 +50,7 @@ class Trial:
     attempt: int = 0
     reward: float | None = None
     exception: str = ""
-    infra: bool = False  # failed before the agent ran (e.g. a Docker build timeout)
+    infra: bool = False  # failed before the agent ran, or on the network (not the agent's doing)
     input_tokens: int = 0
     cached_tokens: int = 0
     output_tokens: int = 0
@@ -108,6 +110,9 @@ def read_trial(path: Path, split: str, budget: str, condition: str, job: str) ->
         text = trajectory.read_text(errors="replace")
         trial.cap_hit = bool(CAP_MESSAGE.search(text))
         trial.reserve_hit = bool(RESERVE_MESSAGE.search(text))
+        if NETWORK_MESSAGE.search(text):
+            trial.infra = True
+            trial.exception = trial.exception or "network: model request failed"
     log = path / "agent" / "review_log.jsonl"
     if log.is_file():
         for line in log.read_text().splitlines():

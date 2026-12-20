@@ -1,10 +1,11 @@
-"""Rerun the trials of one job that failed before the agent ran (billable: one trial each).
+"""Rerun the trials of one job that failed for reasons outside the agent (billable: one each).
 
     python3 scripts/rerun_infra.py runs/<job folder>            # runs them
     python3 scripts/rerun_infra.py runs/<job folder> --dry-run  # prints the command only
 
 Infrastructure failures (a Docker build timing out on a GitHub download, say) never reach
-the agent, so they cost nothing and say nothing about it; summarize.py leaves them out.
+the agent, and a model request failing on the network ends the agent's run without saying
+anything about the agent; summarize.py leaves both out.
 This starts a new job with the same split, condition and budget, named
 <original job prefix>__<time>__rerun so summarize.py counts it with the original.
 Harbor can't combine a job file with task filters, so the settings are passed directly,
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -25,11 +27,17 @@ REPO = Path(__file__).resolve().parent.parent
 BUDGETS = {"": "200000", "_300k": "300000"}
 
 
+NETWORK = re.compile(r"Stopped early: the model request failed \((APIConnectionError|APITimeoutError)")
+
+
 def infra_failures(job: Path) -> Counter[str]:
+    """Trials that failed before the agent ran, or whose model requests failed on the network."""
     failed: Counter[str] = Counter()
     for result in job.glob("*/result.json"):
         trial = json.loads(result.read_text())
-        if trial.get("exception_info") and trial.get("agent_execution") is None:
+        trajectory = result.parent / "agent" / "trajectory.json"
+        network = trajectory.is_file() and NETWORK.search(trajectory.read_text(errors="replace"))
+        if (trial.get("exception_info") and trial.get("agent_execution") is None) or network:
             failed[trial["task_name"]] += 1
     return failed
 
