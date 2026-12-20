@@ -1,0 +1,32 @@
+Skipping image OS validation for hb__0eaebfd240d07719eab108660ca4907e: docker inspect returned 1
+docker compose cp failed; retrying upload with tar stream: Docker compose command failed for environment django__django-13344. Command: docker compose --project-name django__django-13344__s3ltb85__env --project-directory /Users/webb/.cache/harbor/tasks/DYPipBxS9Lqo39cjjbLQZx/django__django-13344/environment -f /private/var/folders/l4/n33s239d5fv7lybqc17bl49c0000gn/T/tmp2n_tsh0w/django__django-13344__s3LTb85__env-docker-compose-resources.json -f /Users/webb/development/590H final/agent_evals/.venv/lib/python3.12/site-packages/harbor/environments/docker/docker-compose-build.yaml -f /private/var/folders/l4/n33s239d5fv7lybqc17bl49c0000gn/T/tmpw0sq0v8_/docker-compose-environment.json -f /private/var/folders/l4/n33s239d5fv7lybqc17bl49c0000gn/T/tmph9cvt1zj/docker-compose-mounts.json cp /var/folders/l4/n33s239d5fv7lybqc17bl49c0000gn/T/harbor-local-agent-126hp57v/. main:/installed-agent/agents590/source. Return code: 1. Stdout:  django__django-13344__s3ltb85__env-main-1 Copying /var/folders/l4/n33s239d5fv7lybqc17bl49c0000gn/T/harbor-local-agent-126hp57v/. to django__django-13344__s3ltb85__env-main-1:/installed-agent/agents590/source
+Error response from daemon: Could not find the file /installed-agent/agents590 in container 2850a75ef9e6e1107e227df7c309e4e9280d8e794d5dbb20ba007d3090a8b596
+. Stderr: None. 
+Running command: mkdir -p /installed-agent/agents590 && chown -R root /installed-agent/agents590
+Command outputs captured
+Running command: set -eu; if ! command -v uv >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/0.10.6/install.sh | env UV_INSTALL_DIR=/installed-agent/agents590/bin UV_NO_MODIFY_PATH=1 sh; fi; export PATH=/installed-agent/agents590/bin:$PATH; UV_PROJECT_ENVIRONMENT=/installed-agent/agents590/venv uv sync --locked --no-dev --python 3.12 --project /installed-agent/agents590/source
+Command outputs captured
+Running command: /installed-agent/agents590/venv/bin/python -m agents590 webp_leonscottkennedy -i 'Coroutine passed to the first middleware'"'"'s process_response() instead of HttpResponse.
+Description
+
+Like the title says, using ASGI (+ uvicorn in my case), the first middleware (according to the list in settings.py) receives a coroutine as its response parameter, while all other middlewares down the line receive a django.http.response.HttpResponse object.
+This seems to have caused an issue in the django-cors-headers package which is often placed first in order:
+​https://github.com/adamchainz/django-cors-headers/issues/558
+How to reproduce:
+Set up a django 3.1 project with an async server (uvicorn in my case)
+Create a dummy class-based middleware that prints the types of arguments it receives in its process_response method:
+class DummyMiddleware(MiddlewareMixin):
+	def process_response(self, request, response):
+		print(request.__class__, response.__class__)
+Set up the middleware as the first one in settings.py:
+MIDDLEWARE = [
+	'"'"'django_uvicorn_test.middleware.DummyMiddleware'"'"',
+	'"'"'django.middleware.security.SecurityMiddleware'"'"',
+ ...
+Launch the server and perform any request, observe console output:
+ <class '"'"'django.core.handlers.asgi.ASGIRequest'"'"'> <class '"'"'coroutine'"'"'> 
+Move the middleware down on the list, restart the server and perform a request again:
+ <class '"'"'django.core.handlers.asgi.ASGIRequest'"'"'> <class '"'"'django.http.response.HttpResponse'"'"'>
+' --model openai/gpt-5.6-luna
+Command outputs captured
+Collecting main service artifacts

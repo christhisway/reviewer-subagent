@@ -1,0 +1,800 @@
+++ cd /testbed
+++ set +x
+++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: astroid<2.7,>=2.6.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.9.0.dev1) (2.6.5)
+Requirement already satisfied: isort<6,>=4.2.5 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.9.0.dev1) (5.9.2)
+Requirement already satisfied: mccabe<0.7,>=0.6 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.9.0.dev1) (0.6.1)
+Requirement already satisfied: toml>=0.7.1 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.9.0.dev1) (0.10.2)
+Requirement already satisfied: lazy-object-proxy>=1.4.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from astroid<2.7,>=2.6.0->pylint==2.9.0.dev1) (1.10.0)
+Requirement already satisfied: wrapt<1.13,>=1.11 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from astroid<2.7,>=2.6.0->pylint==2.9.0.dev1) (1.12.1)
+Requirement already satisfied: setuptools>=20.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from astroid<2.7,>=2.6.0->pylint==2.9.0.dev1) (75.1.0)
+Installing collected packages: pylint
+  Attempting uninstall: pylint
+    Found existing installation: pylint 2.9.0.dev1
+    Uninstalling pylint-2.9.0.dev1:
+      Successfully uninstalled pylint-2.9.0.dev1
+  DEPRECATION: Legacy editable install of pylint==2.9.0.dev1 from file:///testbed (setup.py develop) is deprecated. pip 25.0 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for pylint
+Successfully installed pylint
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+++ git checkout 99589b08de8c5a2c6cc61e13a37420a868c80599 tests/unittest_pyreverse_writer.py
+Updated 1 path from 1a619db3
+++ git clean -fd
+++ echo 'diff --git a/tests/unittest_pyreverse_writer.py b/tests/unittest_pyreverse_writer.py
+--- a/tests/unittest_pyreverse_writer.py
++++ b/tests/unittest_pyreverse_writer.py
+@@ -22,12 +22,14 @@
+ import codecs
+ import os
+ from difflib import unified_diff
++from unittest.mock import patch
+
++import astroid
+ import pytest
+
+ from pylint.pyreverse.diadefslib import DefaultDiadefGenerator, DiadefsHandler
+ from pylint.pyreverse.inspector import Linker, project_from_files
+-from pylint.pyreverse.utils import get_visibility
++from pylint.pyreverse.utils import get_annotation, get_visibility, infer_node
+ from pylint.pyreverse.writer import DotWriter
+
+ _DEFAULTS = {
+@@ -132,3 +134,72 @@ def test_get_visibility(names, expected):
+     for name in names:
+         got = get_visibility(name)
+         assert got == expected, f"got {got} instead of {expected} for value {name}"
++
++
++@pytest.mark.parametrize(
++    "assign, label",
++    [
++        ("a: str = None", "Optional[str]"),
++        ("a: str = '\''mystr'\''", "str"),
++        ("a: Optional[str] = '\''str'\''", "Optional[str]"),
++        ("a: Optional[str] = None", "Optional[str]"),
++    ],
++)
++def test_get_annotation_annassign(assign, label):
++    """AnnAssign"""
++    node = astroid.extract_node(assign)
++    got = get_annotation(node.value).name
++    assert isinstance(node, astroid.AnnAssign)
++    assert got == label, f"got {got} instead of {label} for value {node}"
++
++
++@pytest.mark.parametrize(
++    "init_method, label",
++    [
++        ("def __init__(self, x: str):                   self.x = x", "str"),
++        ("def __init__(self, x: str = '\''str'\''):           self.x = x", "str"),
++        ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
++        ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
++        ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
++        ("def __init__(self, x: Optional[str] = '\''str'\''): self.x = x", "Optional[str]"),
++    ],
++)
++def test_get_annotation_assignattr(init_method, label):
++    """AssignAttr"""
++    assign = rf"""
++        class A:
++            {init_method}
++    """
++    node = astroid.extract_node(assign)
++    instance_attrs = node.instance_attrs
++    for _, assign_attrs in instance_attrs.items():
++        for assign_attr in assign_attrs:
++            got = get_annotation(assign_attr).name
++            assert isinstance(assign_attr, astroid.AssignAttr)
++            assert got == label, f"got {got} instead of {label} for value {node}"
++
++
++@patch("pylint.pyreverse.utils.get_annotation")
++@patch("astroid.node_classes.NodeNG.infer", side_effect=astroid.InferenceError)
++def test_infer_node_1(mock_infer, mock_get_annotation):
++    """Return set() when astroid.InferenceError is raised and an annotation has
++    not been returned
++    """
++    mock_get_annotation.return_value = None
++    node = astroid.extract_node("a: str = '\''mystr'\''")
++    mock_infer.return_value = "x"
++    assert infer_node(node) == set()
++    assert mock_infer.called
++
++
++@patch("pylint.pyreverse.utils.get_annotation")
++@patch("astroid.node_classes.NodeNG.infer")
++def test_infer_node_2(mock_infer, mock_get_annotation):
++    """Return set(node.infer()) when InferenceError is not raised and an
++    annotation has not been returned
++    """
++    mock_get_annotation.return_value = None
++    node = astroid.extract_node("a: str = '\''mystr'\''")
++    mock_infer.return_value = "x"
++    assert infer_node(node) == set("x")
++    assert mock_infer.called
+'
+++ git apply --check /tmp/test_patch.diff
+++ git apply /tmp/test_patch.diff
++++ mktemp
+++ LOG_FILE=/tmp/tmp.Z6AFcMGs1D
+++ export LOG_FILE
+++ exec
+++ exec
++++ tee /tmp/tmp.Z6AFcMGs1D
+++ set +x
+============================= test session starts ==============================
+platform linux -- Python 3.9.20, pytest-6.2.5, py-1.11.0, pluggy-1.5.0
+benchmark: 3.4.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /testbed, configfile: setup.cfg
+plugins: profiling-1.7.0, benchmark-3.4.1, cov-2.12.1, xdist-2.5.0, forked-1.6.0
+collected 18 items
+
+tests/unittest_pyreverse_writer.py EE....FFFFFFFFFFF.                    [100%]
+
+==================================== ERRORS ====================================
+____________ ERROR at setup of test_dot_files[packages_No_Name.dot] ____________
+
+    @pytest.fixture(scope="module")
+    def setup():
+        project = get_project(os.path.join(os.path.dirname(__file__), "data"))
+        linker = Linker(project)
+        CONFIG = Config()
+        handler = DiadefsHandler(CONFIG)
+>       dd = DefaultDiadefGenerator(linker, handler).visit(project)
+
+tests/unittest_pyreverse_writer.py:92: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:209: in visit
+    methods[0](node)
+pylint/pyreverse/diadefslib.py:162: in visit_module
+    self.linker.visit(node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:209: in visit
+    methods[0](node)
+pylint/pyreverse/inspector.py:221: in visit_assignname
+    values = set(utils.infer_node(node))
+pylint/pyreverse/utils.py:261: in infer_node
+    annotation = get_annotation(node)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignName.self l.13 at 0x7ffffc902490>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+____________ ERROR at setup of test_dot_files[classes_No_Name.dot] _____________
+
+    @pytest.fixture(scope="module")
+    def setup():
+        project = get_project(os.path.join(os.path.dirname(__file__), "data"))
+        linker = Linker(project)
+        CONFIG = Config()
+        handler = DiadefsHandler(CONFIG)
+>       dd = DefaultDiadefGenerator(linker, handler).visit(project)
+
+tests/unittest_pyreverse_writer.py:92: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:209: in visit
+    methods[0](node)
+pylint/pyreverse/diadefslib.py:162: in visit_module
+    self.linker.visit(node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:212: in visit
+    self.visit(local_node)
+pylint/pyreverse/utils.py:209: in visit
+    methods[0](node)
+pylint/pyreverse/inspector.py:221: in visit_assignname
+    values = set(utils.infer_node(node))
+pylint/pyreverse/utils.py:261: in infer_node
+    annotation = get_annotation(node)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignName.self l.13 at 0x7ffffc902490>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+=================================== FAILURES ===================================
+__________ test_get_annotation_annassign[a: str = None-Optional[str]] __________
+
+assign = 'a: str = None', label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "assign, label",
+        [
+            ("a: str = None", "Optional[str]"),
+            ("a: str = 'mystr'", "str"),
+            ("a: Optional[str] = 'str'", "Optional[str]"),
+            ("a: Optional[str] = None", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_annassign(assign, label):
+        """AnnAssign"""
+        node = astroid.extract_node(assign)
+>       got = get_annotation(node.value).name
+
+tests/unittest_pyreverse_writer.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <Const.NoneType l.1 at 0x7ffffc2c1310>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_____________ test_get_annotation_annassign[a: str = 'mystr'-str] ______________
+
+assign = "a: str = 'mystr'", label = 'str'
+
+    @pytest.mark.parametrize(
+        "assign, label",
+        [
+            ("a: str = None", "Optional[str]"),
+            ("a: str = 'mystr'", "str"),
+            ("a: Optional[str] = 'str'", "Optional[str]"),
+            ("a: Optional[str] = None", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_annassign(assign, label):
+        """AnnAssign"""
+        node = astroid.extract_node(assign)
+>       got = get_annotation(node.value).name
+
+tests/unittest_pyreverse_writer.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <Const.str l.1 at 0x7ffffc2c4eb0>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+____ test_get_annotation_annassign[a: Optional[str] = 'str'-Optional[str]] _____
+
+assign = "a: Optional[str] = 'str'", label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "assign, label",
+        [
+            ("a: str = None", "Optional[str]"),
+            ("a: str = 'mystr'", "str"),
+            ("a: Optional[str] = 'str'", "Optional[str]"),
+            ("a: Optional[str] = None", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_annassign(assign, label):
+        """AnnAssign"""
+        node = astroid.extract_node(assign)
+>       got = get_annotation(node.value).name
+
+tests/unittest_pyreverse_writer.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <Const.str l.1 at 0x7ffffc2da220>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_____ test_get_annotation_annassign[a: Optional[str] = None-Optional[str]] _____
+
+assign = 'a: Optional[str] = None', label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "assign, label",
+        [
+            ("a: str = None", "Optional[str]"),
+            ("a: str = 'mystr'", "str"),
+            ("a: Optional[str] = 'str'", "Optional[str]"),
+            ("a: Optional[str] = None", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_annassign(assign, label):
+        """AnnAssign"""
+        node = astroid.extract_node(assign)
+>       got = get_annotation(node.value).name
+
+tests/unittest_pyreverse_writer.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <Const.NoneType l.1 at 0x7ffffc28f2b0>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_ test_get_annotation_assignattr[def __init__(self, x: str):                   self.x = x-str] _
+
+init_method = 'def __init__(self, x: str):                   self.x = x'
+label = 'str'
+
+    @pytest.mark.parametrize(
+        "init_method, label",
+        [
+            ("def __init__(self, x: str):                   self.x = x", "str"),
+            ("def __init__(self, x: str = 'str'):           self.x = x", "str"),
+            ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_assignattr(init_method, label):
+        """AssignAttr"""
+        assign = rf"""
+            class A:
+                {init_method}
+        """
+        node = astroid.extract_node(assign)
+        instance_attrs = node.instance_attrs
+        for _, assign_attrs in instance_attrs.items():
+            for assign_attr in assign_attrs:
+>               got = get_annotation(assign_attr).name
+
+tests/unittest_pyreverse_writer.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignAttr.x l.3 at 0x7ffffc2cc790>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_ test_get_annotation_assignattr[def __init__(self, x: str = 'str'):           self.x = x-str] _
+
+init_method = "def __init__(self, x: str = 'str'):           self.x = x"
+label = 'str'
+
+    @pytest.mark.parametrize(
+        "init_method, label",
+        [
+            ("def __init__(self, x: str):                   self.x = x", "str"),
+            ("def __init__(self, x: str = 'str'):           self.x = x", "str"),
+            ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_assignattr(init_method, label):
+        """AssignAttr"""
+        assign = rf"""
+            class A:
+                {init_method}
+        """
+        node = astroid.extract_node(assign)
+        instance_attrs = node.instance_attrs
+        for _, assign_attrs in instance_attrs.items():
+            for assign_attr in assign_attrs:
+>               got = get_annotation(assign_attr).name
+
+tests/unittest_pyreverse_writer.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignAttr.x l.3 at 0x7ffffc303460>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_ test_get_annotation_assignattr[def __init__(self, x: str = None):            self.x = x-Optional[str]] _
+
+init_method = 'def __init__(self, x: str = None):            self.x = x'
+label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "init_method, label",
+        [
+            ("def __init__(self, x: str):                   self.x = x", "str"),
+            ("def __init__(self, x: str = 'str'):           self.x = x", "str"),
+            ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_assignattr(init_method, label):
+        """AssignAttr"""
+        assign = rf"""
+            class A:
+                {init_method}
+        """
+        node = astroid.extract_node(assign)
+        instance_attrs = node.instance_attrs
+        for _, assign_attrs in instance_attrs.items():
+            for assign_attr in assign_attrs:
+>               got = get_annotation(assign_attr).name
+
+tests/unittest_pyreverse_writer.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignAttr.x l.3 at 0x7ffffc28d7c0>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_ test_get_annotation_assignattr[def __init__(self, x: Optional[str]):         self.x = x-Optional[str]] _
+
+init_method = 'def __init__(self, x: Optional[str]):         self.x = x'
+label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "init_method, label",
+        [
+            ("def __init__(self, x: str):                   self.x = x", "str"),
+            ("def __init__(self, x: str = 'str'):           self.x = x", "str"),
+            ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_assignattr(init_method, label):
+        """AssignAttr"""
+        assign = rf"""
+            class A:
+                {init_method}
+        """
+        node = astroid.extract_node(assign)
+        instance_attrs = node.instance_attrs
+        for _, assign_attrs in instance_attrs.items():
+            for assign_attr in assign_attrs:
+>               got = get_annotation(assign_attr).name
+
+tests/unittest_pyreverse_writer.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignAttr.x l.3 at 0x7ffffc2daaf0>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_ test_get_annotation_assignattr[def __init__(self, x: Optional[str] = None):  self.x = x-Optional[str]] _
+
+init_method = 'def __init__(self, x: Optional[str] = None):  self.x = x'
+label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "init_method, label",
+        [
+            ("def __init__(self, x: str):                   self.x = x", "str"),
+            ("def __init__(self, x: str = 'str'):           self.x = x", "str"),
+            ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_assignattr(init_method, label):
+        """AssignAttr"""
+        assign = rf"""
+            class A:
+                {init_method}
+        """
+        node = astroid.extract_node(assign)
+        instance_attrs = node.instance_attrs
+        for _, assign_attrs in instance_attrs.items():
+            for assign_attr in assign_attrs:
+>               got = get_annotation(assign_attr).name
+
+tests/unittest_pyreverse_writer.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignAttr.x l.3 at 0x7ffffc3079a0>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+_ test_get_annotation_assignattr[def __init__(self, x: Optional[str] = 'str'): self.x = x-Optional[str]] _
+
+init_method = "def __init__(self, x: Optional[str] = 'str'): self.x = x"
+label = 'Optional[str]'
+
+    @pytest.mark.parametrize(
+        "init_method, label",
+        [
+            ("def __init__(self, x: str):                   self.x = x", "str"),
+            ("def __init__(self, x: str = 'str'):           self.x = x", "str"),
+            ("def __init__(self, x: str = None):            self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
+            ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ],
+    )
+    def test_get_annotation_assignattr(init_method, label):
+        """AssignAttr"""
+        assign = rf"""
+            class A:
+                {init_method}
+        """
+        node = astroid.extract_node(assign)
+        instance_attrs = node.instance_attrs
+        for _, assign_attrs in instance_attrs.items():
+            for assign_attr in assign_attrs:
+>               got = get_annotation(assign_attr).name
+
+tests/unittest_pyreverse_writer.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AssignAttr.x l.3 at 0x7ffffc364fa0>
+
+    def get_annotation(node):
+        """Return the annotation associated with an assignment node, if any.
+    
+        Instance attributes assigned in ``__init__`` do not have an annotation of
+        their own (``self.value = value``).  In that case the annotation of the
+        corresponding argument is the useful type information for pyreverse.
+        """
+        parent = getattr(node, "parent", None)
+>       if isinstance(parent, astroid.AnnAssign):
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:237: NameError
+______________________________ test_infer_node_1 _______________________________
+
+node = <AnnAssign l.1 at 0x7ffffc3072e0>
+
+    def infer_node(node):
+        """Infer an assignment using its annotation when one is available."""
+        annotation = get_annotation(node)
+        try:
+            if annotation is not None:
+                # Keep subscriptions (List[str], Optional[int], ...) intact;
+                # inferring them would usually yield an implementation detail.
+                if isinstance(annotation, astroid.Subscript):
+                    return {annotation}
+                return set(annotation.infer())
+>           return set(node.infer())
+
+pylint/pyreverse/utils.py:269: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <MagicMock name='infer' id='140737424252784'>, args = (), kwargs = {}
+
+    def __call__(self, /, *args, **kwargs):
+        # can't use self in-case a function / method we are mocking uses self
+        # in the signature
+        self._mock_check_sig(*args, **kwargs)
+        self._increment_mock_call(*args, **kwargs)
+>       return self._mock_call(*args, **kwargs)
+
+/opt/miniconda3/envs/testbed/lib/python3.9/unittest/mock.py:1092: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <MagicMock name='infer' id='140737424252784'>, args = (), kwargs = {}
+
+    def _mock_call(self, /, *args, **kwargs):
+>       return self._execute_mock_call(*args, **kwargs)
+
+/opt/miniconda3/envs/testbed/lib/python3.9/unittest/mock.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <MagicMock name='infer' id='140737424252784'>, args = (), kwargs = {}
+effect = <class 'astroid.exceptions.InferenceError'>
+
+    def _execute_mock_call(self, /, *args, **kwargs):
+        # separate from _increment_mock_call so that awaited functions are
+        # executed separately from their call, also AsyncMock overrides this method
+    
+        effect = self.side_effect
+        if effect is not None:
+            if _is_exception(effect):
+>               raise effect
+E               astroid.exceptions.InferenceError: <unprintable InferenceError object>
+
+/opt/miniconda3/envs/testbed/lib/python3.9/unittest/mock.py:1151: InferenceError
+
+During handling of the above exception, another exception occurred:
+
+mock_infer = <MagicMock name='infer' id='140737424252784'>
+mock_get_annotation = <MagicMock name='get_annotation' id='140737423921408'>
+
+    @patch("pylint.pyreverse.utils.get_annotation")
+    @patch("astroid.node_classes.NodeNG.infer", side_effect=astroid.InferenceError)
+    def test_infer_node_1(mock_infer, mock_get_annotation):
+        """Return set() when astroid.InferenceError is raised and an annotation has
+        not been returned
+        """
+        mock_get_annotation.return_value = None
+        node = astroid.extract_node("a: str = 'mystr'")
+        mock_infer.return_value = "x"
+>       assert infer_node(node) == set()
+
+tests/unittest_pyreverse_writer.py:191: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = <AnnAssign l.1 at 0x7ffffc3072e0>
+
+    def infer_node(node):
+        """Infer an assignment using its annotation when one is available."""
+        annotation = get_annotation(node)
+        try:
+            if annotation is not None:
+                # Keep subscriptions (List[str], Optional[int], ...) intact;
+                # inferring them would usually yield an implementation detail.
+                if isinstance(annotation, astroid.Subscript):
+                    return {annotation}
+                return set(annotation.infer())
+            return set(node.infer())
+>       except astroid.InferenceError:
+E       NameError: name 'astroid' is not defined
+
+pylint/pyreverse/utils.py:270: NameError
+=============================== warnings summary ===============================
+../opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/interpreter/_import/util.py:6
+  /opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/interpreter/_import/util.py:6: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html
+    import pkg_resources
+
+-- Docs: https://docs.pytest.org/en/stable/warnings.html
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/unittest_pyreverse_writer.py::test_get_visibility[names0-special]
+PASSED tests/unittest_pyreverse_writer.py::test_get_visibility[names1-private]
+PASSED tests/unittest_pyreverse_writer.py::test_get_visibility[names2-public]
+PASSED tests/unittest_pyreverse_writer.py::test_get_visibility[names3-protected]
+PASSED tests/unittest_pyreverse_writer.py::test_infer_node_2
+ERROR tests/unittest_pyreverse_writer.py::test_dot_files[packages_No_Name.dot]
+ERROR tests/unittest_pyreverse_writer.py::test_dot_files[classes_No_Name.dot]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_annassign[a: str = None-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_annassign[a: str = 'mystr'-str]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_annassign[a: Optional[str] = 'str'-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_annassign[a: Optional[str] = None-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_assignattr[def __init__(self, x: str):                   self.x = x-str]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_assignattr[def __init__(self, x: str = 'str'):           self.x = x-str]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_assignattr[def __init__(self, x: str = None):            self.x = x-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_assignattr[def __init__(self, x: Optional[str]):         self.x = x-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_assignattr[def __init__(self, x: Optional[str] = None):  self.x = x-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_get_annotation_assignattr[def __init__(self, x: Optional[str] = 'str'): self.x = x-Optional[str]]
+FAILED tests/unittest_pyreverse_writer.py::test_infer_node_1 - NameError: nam...
+============== 11 failed, 5 passed, 1 warning, 2 errors in 0.19s ===============
+Updated 1 path from 1a619db3
+Downloading pyarrow (52.5MiB)
+Downloading virtualenv (2.9MiB)
+Downloading aiohttp (1.8MiB)
+Downloading pygments (1.2MiB)
+Downloading numpy (16.1MiB)
+Downloading pandas (11.8MiB)
+Downloading hf-xet (4.2MiB)
+Downloading chardet (1.6MiB)
+Downloading modal (1.2MiB)
+ Downloading modal
+ Downloading pygments
+ Downloading aiohttp
+ Downloading chardet
+ Downloading virtualenv
+ Downloading hf-xet
+ Downloading pandas
+ Downloading numpy
+ Downloading pyarrow
+Installed 72 packages in 191ms
+SWEBench results starts here
+FAILED
+SWEBench results ends here

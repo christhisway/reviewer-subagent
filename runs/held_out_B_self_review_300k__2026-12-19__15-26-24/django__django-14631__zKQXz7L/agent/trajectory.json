@@ -1,0 +1,436 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "d8b609f1-870b-42ab-8660-998befb40d8e",
+  "agent": {
+    "name": "webp_leonscottkennedy",
+    "version": "0.1.0",
+    "model_name": "gpt-5.6-luna"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-19T20:48:01.967113+00:00",
+      "source": "system",
+      "message": "You are an autonomous coding agent working in a Linux or macOS shell. Nobody will answer questions, so complete the task end to end without asking for confirmation.\n\nUse the `shell` tool to inspect files, edit them, and run code or tests. Each call runs in a fresh `bash -c` with the working directory /testbed; state such as `cd` does not persist between calls. Prefer small, precise edits (for example a Python script, `sed`, or a heredoc that rewrites a whole file you have just read). Change only what the task requires and preserve unrelated content exactly.\n\nBefore finishing, verify your change by running it or its tests where possible. When the task is complete, reply with a short summary and no tool call.\n\nThe following skills provide specialized instructions for specific tasks. When a task matches a skill's description, call `activate_skill` with its name to load its full instructions before proceeding.\n\n<available_skills>\n  <skill>\n    <name>create-skill</name>\n    <description>Write a new Agent Skill (a directory with a SKILL.md) or improve an existing one. Use when asked to create, add, edit, or review a skill, or to capture a repeatable workflow as reusable instructions.</description>\n  </skill>\n  <skill>\n    <name>release</name>\n    <description>Cut a new release of a Python package in this team&#x27;s repositories. Use whenever asked to release, cut, publish, or tag a new version.</description>\n  </skill>\n</available_skills>"
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-19T20:48:01.968837+00:00",
+      "source": "user",
+      "message": "BaseForm's _clean_fields() and changed_data should access values via BoundField\nDescription\n\n\t\t(last modified by Chris Jerdonek)\n\nWhile working on #32917, I noticed that \u200bBaseForm._clean_fields() and \u200bBaseForm.changed_data don't currently access their values through a BoundField object. It would be better for consistency if they did, and to reduce the number of code paths.\nOne consequence of the current code is that form._clean_fields() can return a different value from form[name].initial when they should be the same. This case is almost, but not quite, covered by \u200btest_datetime_clean_initial_callable_disabled() (the test can be adjusted to cover this case).\nAs part of this ticket and in line with accessing data through the BoundField objects, I noticed that the code would also be simpler if the per-field logic of changed_data() were moved into a method of the BoundField class. It could be called something like bf.did_change(). This would be more appropriate because whether form data changed for a field is a property of its BoundField (as it depends on the underlying form data), as opposed to the unbound field. With this change, the method could change from its current ~20 lines to something like this--\n@cached_property\ndef changed_data(self):\n\treturn [name for name, bf in self._bound_items() if bf._did_change()]\nA similar change could be made to BaseForm._clean_fields().\n"
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-19T20:48:04.533700+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_XKMezRS1Z7ephcOF0n0rtV6F",
+          "function_name": "shell",
+          "arguments": {
+            "command": "ls"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_XKMezRS1Z7ephcOF0n0rtV6F",
+            "content": "exit_code: 0\nstdout:\nAUTHORS\nCONTRIBUTING.rst\nDjango.egg-info\nGruntfile.js\nINSTALL\nLICENSE\nLICENSE.python\nMANIFEST.in\nREADME.rst\ndjango\ndocs\nextras\njs_tests\npackage.json\npyproject.toml\nscripts\nsetup.cfg\nsetup.py\ntests\ntox.ini\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 724,
+        "completion_tokens": 30,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-19T20:48:05.567842+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_FjxsVrSEw9DvNyZGwoAluSZh",
+          "function_name": "shell",
+          "arguments": {
+            "command": "grep -R \"def _clean_fields\\|def changed_data\\|test_datetime_clean_initial_callable_disabled\" -n django/forms tests | head -30 && grep -R \"class BoundField\" -n django/forms"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_FjxsVrSEw9DvNyZGwoAluSZh",
+            "content": "exit_code: 0\nstdout:\ndjango/forms/forms.py:389:    def _clean_fields(self):\ndjango/forms/forms.py:438:    def changed_data(self):\ntests/forms_tests/tests/test_forms.py:2115:    def test_datetime_clean_initial_callable_disabled(self):\ntests/admin_utils/admin.py:15:    def changed_data(self):\ntests/admin_views/admin.py:926:    def changed_data(self):\ndjango/forms/boundfield.py:15:class BoundField:\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 840,
+        "completion_tokens": 60,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-19T20:48:06.961240+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_T64QrYYqGqFQwkTKXk2cMqnI",
+          "function_name": "shell",
+          "arguments": {
+            "command": "sed -n '1,240p' django/forms/boundfield.py; sed -n '350,470p' django/forms/forms.py; sed -n '2070,2140p' tests/forms_tests/tests/test_forms.py"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_T64QrYYqGqFQwkTKXk2cMqnI",
+            "content": "exit_code: 0\nstdout:\nimport datetime\nimport re\n\nfrom django.forms.utils import flatatt, pretty_name\nfrom django.forms.widgets import Textarea, TextInput\nfrom django.utils.functional import cached_property\nfrom django.utils.html import conditional_escape, format_html, html_safe\nfrom django.utils.safestring import mark_safe\nfrom django.utils.translation import gettext_lazy as _\n\n__all__ = ('BoundField',)\n\n\n@html_safe\nclass BoundField:\n    \"A Field plus data\"\n    def __init__(self, form, field, name):\n        self.form = form\n        self.field = field\n        self.name = name\n        self.html_name = form.add_prefix(name)\n        self.html_initial_name = form.add_initial_prefix(name)\n        self.html_initial_id = form.add_initial_prefix(self.auto_id)\n        if self.field.label is None:\n            self.label = pretty_name(name)\n        else:\n            self.label = self.field.label\n        self.help_text = field.help_text or ''\n\n    def __str__(self):\n        \"\"\"Render this field as an HTML widget.\"\"\"\n        if self.field.show_hidden_initial:\n            return self.as_widget() + self.as_hidden(only_initial=True)\n        return self.as_widget()\n\n    @cached_property\n    def subwidgets(self):\n        \"\"\"\n        Most widgets yield a single subwidget, but others like RadioSelect and\n        CheckboxSelectMultiple produce one subwidget for each choice.\n\n        This property is cached so that only one database query occurs when\n        rendering ModelChoiceFields.\n        \"\"\"\n        id_ = self.field.widget.attrs.get('id') or self.auto_id\n        attrs = {'id': id_} if id_ else {}\n        attrs = self.build_widget_attrs(attrs)\n        return [\n            BoundWidget(self.field.widget, widget, self.form.renderer)\n            for widget in self.field.widget.subwidgets(self.html_name, self.value(), attrs=attrs)\n        ]\n\n    def __bool__(self):\n        # BoundField evaluates to True even if it doesn't have subwidgets.\n        return True\n\n    def __iter__(self):\n        return iter(self.subwidgets)\n\n    def __len__(self):\n        return len(self.subwidgets)\n\n    def __getitem__(self, idx):\n        # Prevent unnecessary reevaluation when accessing BoundField's attrs\n        # from templates.\n        if not isinstance(idx, (int, slice)):\n            raise TypeError(\n                'BoundField indices must be integers or slices, not %s.'\n                % type(idx).__name__\n            )\n        return self.subwidgets[idx]\n\n    @property\n    def errors(self):\n        \"\"\"\n        Return an ErrorList (empty if there are no errors) for this field.\n        \"\"\"\n        return self.form.errors.get(self.name, self.form.error_class())\n\n    def as_widget(self, widget=None, attrs=None, only_initial=False):\n        \"\"\"\n        Render the field by rendering the passed widget, adding any HTML\n        attributes passed as attrs. If a widget isn't specified, use the\n        field's default widget.\n        \"\"\"\n        widget = widget or self.field.widget\n        if self.field.localize:\n            widget.is_localized = True\n        attrs = attrs or {}\n        attrs = self.build_widget_attrs(attrs, widget)\n        if self.auto_id and 'id' not in widget.attrs:\n            attrs.setdefault('id', self.html_initial_id if only_initial else self.auto_id)\n        return widget.render(\n            name=self.html_initial_name if only_initial else self.html_name,\n            value=self.value(),\n            attrs=attrs,\n            renderer=self.form.renderer,\n        )\n\n    def as_text(self, attrs=None, **kwargs):\n        \"\"\"\n        Return a string of HTML for representing this as an <input type=\"text\">.\n        \"\"\"\n        return self.as_widget(TextInput(), attrs, **kwargs)\n\n    def as_textarea(self, attrs=None, **kwargs):\n        \"\"\"Return a string of HTML for representing this as a <textarea>.\"\"\"\n        return self.as_widget(Textarea(), attrs, **kwargs)\n\n    def as_hidden(self, attrs=None, **kwargs):\n        \"\"\"\n        Return a string of HTML for representing this as an <input type=\"hidden\">.\n        \"\"\"\n        return self.as_widget(self.field.hidden_widget(), attrs, **kwargs)\n\n    @property\n    def data(self):\n        \"\"\"\n        Return the data for this BoundField, or None if it wasn't given.\n        \"\"\"\n        return self.form._field_data_value(self.field, self.html_name)\n\n    def value(self):\n        \"\"\"\n        Return the value for this BoundField, using the initial value if\n        the form is not bound or the data otherwise.\n        \"\"\"\n        data = self.initial\n        if self.form.is_bound:\n            data = self.field.bound_data(self.data, data)\n        return self.field.prepare_value(data)\n\n    def label_tag(self, contents=None, attrs=None, label_suffix=None):\n        \"\"\"\n        Wrap the given contents in a <label>, if the field has an ID attribute.\n        contents should be mark_safe'd to avoid HTML escaping. If contents\n        aren't given, use the field's HTML-escaped label.\n\n        If attrs are given, use them as HTML attributes on the <label> tag.\n\n        label_suffix overrides the form's label_suffix.\n        \"\"\"\n        contents = contents or self.label\n        if label_suffix is None:\n            label_suffix = (self.field.label_suffix if self.field.label_suffix is not None\n                            else self.form.label_suffix)\n        # Only add the suffix if the label does not end in punctuation.\n        # Translators: If found as last label character, these punctuation\n        # characters will prevent the default label_suffix to be appended to the label\n        if label_suffix and contents and contents[-1] not in _(':?.!'):\n            contents = format_html('{}{}', contents, label_suffix)\n        widget = self.field.widget\n        id_ = widget.attrs.get('id') or self.auto_id\n        if id_:\n            id_for_label = widget.id_for_label(id_)\n            if id_for_label:\n                attrs = {**(attrs or {}), 'for': id_for_label}\n            if self.field.required and hasattr(self.form, 'required_css_class'):\n                attrs = attrs or {}\n                if 'class' in attrs:\n                    attrs['class'] += ' ' + self.form.required_css_class\n                else:\n                    attrs['class'] = self.form.required_css_class\n            attrs = flatatt(attrs) if attrs else ''\n            contents = format_html('<label{}>{}</label>', attrs, contents)\n        else:\n            contents = conditional_escape(contents)\n        return mark_safe(contents)\n\n    def css_classes(self, extra_classes=None):\n        \"\"\"\n        Return a string of space-separated CSS classes for this field.\n        \"\"\"\n        if hasattr(extra_classes, 'split'):\n            extra_classes = extra_classes.split()\n        extra_classes = set(extra_classes or [])\n        if self.errors and hasattr(self.form, 'error_css_class'):\n            extra_classes.add(self.form.error_css_class)\n        if self.field.required and hasattr(self.form, 'required_css_class'):\n            extra_classes.add(self.form.required_css_class)\n        return ' '.join(extra_classes)\n\n    @property\n    def is_hidden(self):\n        \"\"\"Return True if this BoundField's widget is hidden.\"\"\"\n        return self.field.widget.is_hidden\n\n    @property\n    def auto_id(self):\n        \"\"\"\n        Calculate and return the ID attribute for this BoundField, if the\n        associated Form has specified auto_id. Return an empty string otherwise.\n        \"\"\"\n        auto_id = self.form.auto_id  # Boolean or string\n        if auto_id and '%s' in str(auto_id):\n            return auto_id % self.html_name\n        elif auto_id:\n            return self.html_name\n        return ''\n\n    @property\n    def id_for_label(self):\n        \"\"\"\n        Wrapper around the field widget's `id_for_label` method.\n        Useful, for example, for focusing on this field regardless of whether\n        it has a single widget or a MultiWidget.\n        \"\"\"\n        widget = self.field.widget\n        id_ = widget.attrs.get('id') or self.auto_id\n        return widget.id_for_label(id_)\n\n    @cached_property\n    def initial(self):\n        data = self.form.get_initial_for_field(self.field, self.name)\n        # If this is an auto-generated default date, nix the microseconds for\n        # standardized handling. See #22502.\n        if (isinstance(data, (datetime.datetime, datetime.time)) and\n                not self.field.widget.supports_microseconds):\n            data = data.replace(microsecond=0)\n        return data\n\n    def build_widget_attrs(self, attrs, widget=None):\n        widget = widget or self.field.widget\n        attrs = dict(attrs)  # Copy attrs to avoid modifying the argument.\n        if widget.use_required_attribute(self.initial) and self.field.required and self.form.use_required_attribute:\n            attrs['required'] = True\n        if self.field.disabled:\n            attrs['disabled'] = True\n        return attrs\n\n    @property\n    def widget_type(self):\n        return re.sub(r'widget$|input$', '', self.field.widget.__class__.__name__.lower())\n\n\n@html_safe\nclass BoundWidget:\n    \"\"\"\n    A container class used for iterating over widgets. This is useful for\n    widgets that have choices. For example, the following can be used in a\n        else:\n            error = {field or NON_FIELD_ERRORS: error.error_list}\n\n        for field, error_list in error.items():\n            if field not in self.errors:\n                if field != NON_FIELD_ERRORS and field not in self.fields:\n                    raise ValueError(\n                        \"'%s' has no field named '%s'.\" % (self.__class__.__name__, field))\n                if field == NON_FIELD_ERRORS:\n                    self._errors[field] = self.error_class(error_class='nonfield')\n                else:\n                    self._errors[field] = self.error_class()\n            self._errors[field].extend(error_list)\n            if field in self.cleaned_data:\n                del self.cleaned_data[field]\n\n    def has_error(self, field, code=None):\n        return field in self.errors and (\n            code is None or\n            any(error.code == code for error in self.errors.as_data()[field])\n        )\n\n    def full_clean(self):\n        \"\"\"\n        Clean all of self.data and populate self._errors and self.cleaned_data.\n        \"\"\"\n        self._errors = ErrorDict()\n        if not self.is_bound:  # Stop further processing.\n            return\n        self.cleaned_data = {}\n        # If the form is permitted to be empty, and none of the form data has\n        # changed from the initial data, short circuit any validation.\n        if self.empty_permitted and not self.has_changed():\n            return\n\n        self._clean_fields()\n        self._clean_form()\n        self._post_clean()\n\n    def _clean_fields(self):\n        for name, field in self.fields.items():\n            if field.disabled:\n                value = self.get_initial_for_field(field, name)\n            else:\n                value = self._field_data_value(field, self.add_prefix(name))\n            try:\n                if isinstance(field, FileField):\n                    initial = self.get_initial_for_field(field, name)\n                    value = field.clean(value, initial)\n                else:\n                    value = field.clean(value)\n                self.cleaned_data[name] = value\n                if hasattr(self, 'clean_%s' % name):\n                    value = getattr(self, 'clean_%s' % name)()\n                    self.cleaned_data[name] = value\n            except ValidationError as e:\n                self.add_error(name, e)\n\n    def _clean_form(self):\n        try:\n            cleaned_data = self.clean()\n        except ValidationError as e:\n            self.add_error(None, e)\n        else:\n            if cleaned_data is not None:\n                self.cleaned_data = cleaned_data\n\n    def _post_clean(self):\n        \"\"\"\n        An internal hook for performing additional cleaning after form cleaning\n        is complete. Used for model validation in model forms.\n        \"\"\"\n        pass\n\n    def clean(self):\n        \"\"\"\n        Hook for doing any extra form-wide cleaning after Field.clean() has been\n        called on every field. Any ValidationError raised by this method will\n        not be associated with a particular field; it will have a special-case\n        association with the field named '__all__'.\n        \"\"\"\n        return self.cleaned_data\n\n    def has_changed(self):\n        \"\"\"Return True if data differs from initial.\"\"\"\n        return bool(self.changed_data)\n\n    @cached_property\n    def changed_data(self):\n        data = []\n        for name, field in self.fields.items():\n            data_value = self._field_data_value(field, self.add_prefix(name))\n            if not field.show_hidden_initial:\n                # Use the BoundField's initial as this is the value passed to\n                # the widget.\n                initial_value = self[name].initial\n            else:\n                initial_prefixed_name = self.add_initial_prefix(name)\n                hidden_widget = field.hidden_widget()\n                try:\n                    initial_value = field.to_python(\n                        self._widget_data_value(hidden_widget, initial_prefixed_name)\n                    )\n                except ValidationError:\n                    # Always assume data has changed if validation fails.\n                    data.append(name)\n                    continue\n            if field.has_changed(initial_value, data_value):\n                data.append(name)\n        return data\n\n    @property\n    def media(self):\n        \"\"\"Return all media required to render the widgets on this form.\"\"\"\n        media = Media()\n        for field in self.fields.values():\n            media = media + field.widget.media\n        return media\n\n    def is_multipart(self):\n        \"\"\"\n        class CustomField(CharField):\n            def get_bound_field(self, form, name):\n                return (form, name)\n\n        class SampleForm(Form):\n            name = CustomField()\n\n        f = SampleForm()\n        self.assertEqual(f['name'], (f, 'name'))\n\n    def test_initial_datetime_values(self):\n        now = datetime.datetime.now()\n        # Nix microseconds (since they should be ignored). #22502\n        now_no_ms = now.replace(microsecond=0)\n        if now == now_no_ms:\n            now = now.replace(microsecond=1)\n\n        def delayed_now():\n            return now\n\n        def delayed_now_time():\n            return now.time()\n\n        class HiddenInputWithoutMicrosec(HiddenInput):\n            supports_microseconds = False\n\n        class TextInputWithoutMicrosec(TextInput):\n            supports_microseconds = False\n\n        class DateTimeForm(Form):\n            auto_timestamp = DateTimeField(initial=delayed_now)\n            auto_time_only = TimeField(initial=delayed_now_time)\n            supports_microseconds = DateTimeField(initial=delayed_now, widget=TextInput)\n            hi_default_microsec = DateTimeField(initial=delayed_now, widget=HiddenInput)\n            hi_without_microsec = DateTimeField(initial=delayed_now, widget=HiddenInputWithoutMicrosec)\n            ti_without_microsec = DateTimeField(initial=delayed_now, widget=TextInputWithoutMicrosec)\n\n        unbound = DateTimeForm()\n        self.assertEqual(unbound['auto_timestamp'].value(), now_no_ms)\n        self.assertEqual(unbound['auto_time_only'].value(), now_no_ms.time())\n        self.assertEqual(unbound['supports_microseconds'].value(), now)\n        self.assertEqual(unbound['hi_default_microsec'].value(), now)\n        self.assertEqual(unbound['hi_without_microsec'].value(), now_no_ms)\n        self.assertEqual(unbound['ti_without_microsec'].value(), now_no_ms)\n\n    def test_datetime_clean_initial_callable_disabled(self):\n        now = datetime.datetime(2006, 10, 25, 14, 30, 45, 123456)\n\n        class DateTimeForm(forms.Form):\n            dt = DateTimeField(initial=lambda: now, disabled=True)\n\n        form = DateTimeForm({})\n        self.assertEqual(form.errors, {})\n        self.assertEqual(form.cleaned_data, {'dt': now})\n\n    def test_datetime_changed_data_callable_with_microseconds(self):\n        class DateTimeForm(forms.Form):\n            dt = DateTimeField(initial=lambda: datetime.datetime(2006, 10, 25, 14, 30, 45, 123456), disabled=True)\n\n        form = DateTimeForm({'dt': '2006-10-25 14:30:45'})\n        self.assertEqual(form.changed_data, [])\n\n    def test_help_text(self):\n        # You can specify descriptive text for a field by using the 'help_text' argument)\n        class UserRegistration(Form):\n            username = CharField(max_length=10, help_text='e.g., user@example.com')\n            password = CharField(widget=PasswordInput, help_text='W\u00e4hlen Sie mit Bedacht.')\n\n        p = UserRegistration(auto_id=False)\n        self.assertHTMLEqual(\n            p.as_ul(),\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 1009,
+        "completion_tokens": 64,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-19T20:48:09.514325+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_lqHFj2iOZpJ7z3r4gNRg6Ayk",
+          "function_name": "shell",
+          "arguments": {
+            "command": "sed -n '1,120p' django/forms/forms.py; grep -R \"_bound_items\\|_has_changed\\|did_change\" -n django tests | head -40; git status --short"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_lqHFj2iOZpJ7z3r4gNRg6Ayk",
+            "content": "exit_code: 0\nstdout:\n\"\"\"\nForm classes\n\"\"\"\n\nimport copy\n\nfrom django.core.exceptions import NON_FIELD_ERRORS, ValidationError\nfrom django.forms.fields import Field, FileField\nfrom django.forms.utils import ErrorDict, ErrorList\nfrom django.forms.widgets import Media, MediaDefiningClass\nfrom django.utils.datastructures import MultiValueDict\nfrom django.utils.functional import cached_property\nfrom django.utils.html import conditional_escape, html_safe\nfrom django.utils.safestring import mark_safe\nfrom django.utils.translation import gettext as _\n\nfrom .renderers import get_default_renderer\n\n__all__ = ('BaseForm', 'Form')\n\n\nclass DeclarativeFieldsMetaclass(MediaDefiningClass):\n    \"\"\"Collect Fields declared on the base classes.\"\"\"\n    def __new__(mcs, name, bases, attrs):\n        # Collect fields from current class and remove them from attrs.\n        attrs['declared_fields'] = {\n            key: attrs.pop(key) for key, value in list(attrs.items())\n            if isinstance(value, Field)\n        }\n\n        new_class = super().__new__(mcs, name, bases, attrs)\n\n        # Walk through the MRO.\n        declared_fields = {}\n        for base in reversed(new_class.__mro__):\n            # Collect fields from base class.\n            if hasattr(base, 'declared_fields'):\n                declared_fields.update(base.declared_fields)\n\n            # Field shadowing.\n            for attr, value in base.__dict__.items():\n                if value is None and attr in declared_fields:\n                    declared_fields.pop(attr)\n\n        new_class.base_fields = declared_fields\n        new_class.declared_fields = declared_fields\n\n        return new_class\n\n\n@html_safe\nclass BaseForm:\n    \"\"\"\n    The main implementation of all the Form logic. Note that this class is\n    different than Form. See the comments by the Form class for more info. Any\n    improvements to the form API should be made to this class, not to the Form\n    class.\n    \"\"\"\n    default_renderer = None\n    field_order = None\n    prefix = None\n    use_required_attribute = True\n\n    def __init__(self, data=None, files=None, auto_id='id_%s', prefix=None,\n                 initial=None, error_class=ErrorList, label_suffix=None,\n                 empty_permitted=False, field_order=None, use_required_attribute=None, renderer=None):\n        self.is_bound = data is not None or files is not None\n        self.data = MultiValueDict() if data is None else data\n        self.files = MultiValueDict() if files is None else files\n        self.auto_id = auto_id\n        if prefix is not None:\n            self.prefix = prefix\n        self.initial = initial or {}\n        self.error_class = error_class\n        # Translators: This is the default suffix added to form field labels\n        self.label_suffix = label_suffix if label_suffix is not None else _(':')\n        self.empty_permitted = empty_permitted\n        self._errors = None  # Stores the errors after clean() has been called.\n\n        # The base_fields class attribute is the *class-wide* definition of\n        # fields. Because a particular *instance* of the class might want to\n        # alter self.fields, we create self.fields here by copying base_fields.\n        # Instances should always modify self.fields; they should not modify\n        # self.base_fields.\n        self.fields = copy.deepcopy(self.base_fields)\n        self._bound_fields_cache = {}\n        self.order_fields(self.field_order if field_order is None else field_order)\n\n        if use_required_attribute is not None:\n            self.use_required_attribute = use_required_attribute\n\n        if self.empty_permitted and self.use_required_attribute:\n            raise ValueError(\n                'The empty_permitted and use_required_attribute arguments may '\n                'not both be True.'\n            )\n\n        # Initialize form renderer. Use a global default if not specified\n        # either as an argument or as self.default_renderer.\n        if renderer is None:\n            if self.default_renderer is None:\n                renderer = get_default_renderer()\n            else:\n                renderer = self.default_renderer\n                if isinstance(self.default_renderer, type):\n                    renderer = renderer()\n        self.renderer = renderer\n\n    def order_fields(self, field_order):\n        \"\"\"\n        Rearrange the fields according to field_order.\n\n        field_order is a list of field names specifying the order. Append fields\n        not included in the list in the default order for backward compatibility\n        with subclasses not overriding field_order. If field_order is None,\n        keep all fields in the order defined in the class. Ignore unknown\n        fields in field_order to allow disabling fields in form subclasses\n        without redefining ordering.\n        \"\"\"\n        if field_order is None:\ntests/forms_tests/tests/test_formsets.py:175:    def test_formset_has_changed(self):\ntests/forms_tests/field_tests/test_multivaluefield.py:93:    def test_has_changed_no_initial(self):\ntests/forms_tests/field_tests/test_multivaluefield.py:96:    def test_has_changed_same(self):\ntests/forms_tests/field_tests/test_multivaluefield.py:102:    def test_has_changed_first_widget(self):\ntests/forms_tests/field_tests/test_multivaluefield.py:111:    def test_has_changed_last_widget(self):\ntests/forms_tests/field_tests/test_multivaluefield.py:121:    def test_disabled_has_changed(self):\ntests/forms_tests/field_tests/test_jsonfield.py:72:    def test_has_changed(self):\ntests/forms_tests/field_tests/test_filefield.py:80:    def test_disabled_has_changed(self):\ntests/forms_tests/field_tests/test_typedchoicefield.py:48:    def test_typedchoicefield_has_changed(self):\ntests/forms_tests/field_tests/test_base.py:40:    def test_disabled_field_has_changed_always_false(self):\ntests/forms_tests/field_tests/test_booleanfield.py:62:    def test_disabled_has_changed(self):\ntests/forms_tests/field_tests/test_multiplechoicefield.py:73:    def test_disabled_has_changed(self):\ntests/forms_tests/field_tests/test_typedmultiplechoicefield.py:55:    def test_typedmultiplechoicefield_has_changed(self):\ntests/model_forms/test_modelchoicefield.py:222:    def test_disabled_modelchoicefield_has_changed(self):\ntests/model_forms/test_modelchoicefield.py:261:    def test_disabled_modelmultiplechoicefield_has_changed(self):\ntests/auth_tests/test_forms.py:1024:    def test_readonly_field_has_changed(self):\ntests/postgres_tests/test_hstore.py:338:    def test_field_has_changed(self):\ntests/postgres_tests/test_ranges.py:814:    def test_date_has_changed_first(self):\ntests/postgres_tests/test_ranges.py:820:    def test_date_has_changed_last(self):\ntests/postgres_tests/test_ranges.py:873:    def test_datetime_has_changed_first(self):\ntests/postgres_tests/test_ranges.py:879:    def test_datetime_has_changed_last(self):\ntests/postgres_tests/test_ranges.py:910:    def test_has_changed(self):\ntests/postgres_tests/test_array.py:1030:    def test_has_changed(self):\ntests/postgres_tests/test_array.py:1037:    def test_has_changed_empty(self):\ntests/postgres_tests/test_array.py:1142:    def test_splitarrayfield_has_changed(self):\ntests/postgres_tests/test_array.py:1164:    def test_splitarrayfield_remove_trailing_nulls_has_changed(self):\ntests/gis_tests/geoadmin/tests.py:52:    def test_olwidget_has_changed(self):\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 4559,
+        "completion_tokens": 280,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "step_id": 7,
+      "timestamp": "2026-12-19T20:48:10.940602+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_to1IfiCC6m96wfDnApbROerj",
+          "function_name": "shell",
+          "arguments": {
+            "command": "grep -n \"def __getitem__\\|bound_items\\|get_bound_field\" django/forms/forms.py; sed -n '115,180p' django/forms/forms.py; git log -5 --oneline"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_to1IfiCC6m96wfDnApbROerj",
+            "content": "exit_code: 0\nstdout:\n150:    def __getitem__(self, name):\n166:        bound_field = field.get_bound_field(self, name)\n        with subclasses not overriding field_order. If field_order is None,\n        keep all fields in the order defined in the class. Ignore unknown\n        fields in field_order to allow disabling fields in form subclasses\n        without redefining ordering.\n        \"\"\"\n        if field_order is None:\n            return\n        fields = {}\n        for key in field_order:\n            try:\n                fields[key] = self.fields.pop(key)\n            except KeyError:  # ignore unknown fields\n                pass\n        fields.update(self.fields)  # add remaining fields in original order\n        self.fields = fields\n\n    def __str__(self):\n        return self.as_table()\n\n    def __repr__(self):\n        if self._errors is None:\n            is_valid = \"Unknown\"\n        else:\n            is_valid = self.is_bound and not self._errors\n        return '<%(cls)s bound=%(bound)s, valid=%(valid)s, fields=(%(fields)s)>' % {\n            'cls': self.__class__.__name__,\n            'bound': self.is_bound,\n            'valid': is_valid,\n            'fields': ';'.join(self.fields),\n        }\n\n    def __iter__(self):\n        for name in self.fields:\n            yield self[name]\n\n    def __getitem__(self, name):\n        \"\"\"Return a BoundField with the given name.\"\"\"\n        try:\n            return self._bound_fields_cache[name]\n        except KeyError:\n            pass\n        try:\n            field = self.fields[name]\n        except KeyError:\n            raise KeyError(\n                \"Key '%s' not found in '%s'. Choices are: %s.\" % (\n                    name,\n                    self.__class__.__name__,\n                    ', '.join(sorted(self.fields)),\n                )\n            )\n        bound_field = field.get_bound_field(self, name)\n        self._bound_fields_cache[name] = bound_field\n        return bound_field\n\n    @property\n    def errors(self):\n        \"\"\"Return an ErrorDict for the data provided for the form.\"\"\"\n        if self._errors is None:\n            self.full_clean()\n        return self._errors\n\n    def is_valid(self):\n        \"\"\"Return True if the form has no errors, or False otherwise.\"\"\"\n        return self.is_bound and not self.errors\n\n9d8a1a973d SWE-bench\n84400d2e9d Fixed #32905 -- Added CSS class for non-form errors of formsets.\n7f33c1e22d Added note about zero timeout in cache settings docs.\n5838102ae6 Fixed typo in docs/internals/contributing/committing-code.txt.\n3a45fea083 Fixed #21936 -- Allowed DeleteView to work with custom Forms and SuccessMessageMixin.\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 6409,
+        "completion_tokens": 73,
+        "cached_tokens": 4556
+      }
+    },
+    {
+      "step_id": 8,
+      "timestamp": "2026-12-19T20:48:13.544481+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_q92mHX3iTmcJMZMImbPqGlKQ",
+          "function_name": "shell",
+          "arguments": {
+            "command": "git remote -v; grep -R \"_bound_items\" -n . --exclude-dir=.git | head"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_q92mHX3iTmcJMZMImbPqGlKQ",
+            "content": "exit_code: 0\nstdout:\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 7079,
+        "completion_tokens": 312,
+        "cached_tokens": 6406
+      }
+    },
+    {
+      "step_id": 9,
+      "timestamp": "2026-12-19T20:48:15.542832+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_xLGQH3IXc2i0AVNmO0ibxII5",
+          "function_name": "shell",
+          "arguments": {
+            "command": "grep -R \"supports_microseconds\" -n django/forms/widgets.py django/forms/fields.py; grep -R \"clean_initial_callable_disabled\" -n ."
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_xLGQH3IXc2i0AVNmO0ibxII5",
+            "content": "exit_code: 0\nstdout:\ndjango/forms/widgets.py:203:    supports_microseconds = True\ndjango/forms/widgets.py:482:    supports_microseconds = False\ndjango/forms/widgets.py:901:    supports_microseconds = False\n./tests/forms_tests/tests/test_forms.py:2115:    def test_datetime_clean_initial_callable_disabled(self):\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 7411,
+        "completion_tokens": 146,
+        "cached_tokens": 7076
+      }
+    },
+    {
+      "step_id": 10,
+      "timestamp": "2026-12-19T20:48:16.718796+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_CEAjDiMTliJK45JhfU1jox1M",
+          "function_name": "shell",
+          "arguments": {
+            "command": "sed -n '460,490p' django/forms/widgets.py; grep -n \"class DateTimeField\" -A20 django/forms/fields.py"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_CEAjDiMTliJK45JhfU1jox1M",
+            "content": "exit_code: 0\nstdout:\n        return upload\n\n    def value_omitted_from_data(self, data, files, name):\n        return (\n            super().value_omitted_from_data(data, files, name) and\n            self.clear_checkbox_name(name) not in data\n        )\n\n\nclass Textarea(Widget):\n    template_name = 'django/forms/widgets/textarea.html'\n\n    def __init__(self, attrs=None):\n        # Use slightly better defaults than HTML's 20x2 box\n        default_attrs = {'cols': '40', 'rows': '10'}\n        if attrs:\n            default_attrs.update(attrs)\n        super().__init__(default_attrs)\n\n\nclass DateTimeBaseInput(TextInput):\n    format_key = ''\n    supports_microseconds = False\n\n    def __init__(self, attrs=None, format=None):\n        super().__init__(attrs)\n        self.format = format or None\n\n    def format_value(self, value):\n        return formats.localize_input(value, self.format or formats.get_format(self.format_key)[0])\n\n438:class DateTimeField(BaseTemporalField):\n439-    widget = DateTimeInput\n440-    input_formats = DateTimeFormatsIterator()\n441-    default_error_messages = {\n442-        'invalid': _('Enter a valid date/time.'),\n443-    }\n444-\n445-    def prepare_value(self, value):\n446-        if isinstance(value, datetime.datetime):\n447-            value = to_current_timezone(value)\n448-        return value\n449-\n450-    def to_python(self, value):\n451-        \"\"\"\n452-        Validate that the input can be converted to a datetime. Return a\n453-        Python datetime.datetime object.\n454-        \"\"\"\n455-        if value in self.empty_values:\n456-            return None\n457-        if isinstance(value, datetime.datetime):\n458-            return from_current_timezone(value)\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 7641,
+        "completion_tokens": 62,
+        "cached_tokens": 7408
+      }
+    },
+    {
+      "step_id": 11,
+      "timestamp": "2026-12-19T20:48:19.712777+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_7uYK0iXnmzCBeeETXss4Sua5",
+          "function_name": "shell",
+          "arguments": {
+            "command": "git log --all --oneline -S'_bound_items' -- django/forms || true; python - <<'PY'\nfrom pathlib import Path\np=Path('django/forms/boundfield.py')\ns=p.read_text()\nneedle='    def value(self):\\n'\ninsert='''    def _has_changed(self):\n        \"\"\"Return True if data differs from initial.\"\"\"\n        field = self.field\n        if field.show_hidden_initial:\n            hidden_widget = field.hidden_widget()\n            initial_value = self.form._widget_data_value(\n                hidden_widget, self.html_initial_name\n            )\n            try:\n                initial_value = field.to_python(initial_value)\n            except ValidationError:\n                # Always assume data has changed if validation fails.\n                return True\n        else:\n            initial_value = self.initial\n        return field.has_changed(initial_value, self.data)\n\n'''\n# Need import ValidationError\ns=s.replace('from django.forms.utils import flatatt, pretty_name\\n', 'from django.core.exceptions import ValidationError\\nfrom django.forms.utils import flatatt, pretty_name\\n')\nassert needle in s\ns=s.replace(needle,insert+needle)\np.write_text(s)\nPY"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_7uYK0iXnmzCBeeETXss4Sua5",
+            "content": "exit_code: 0\nstdout:\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 8103,
+        "completion_tokens": 392,
+        "cached_tokens": 7638
+      }
+    },
+    {
+      "step_id": 12,
+      "timestamp": "2026-12-19T20:48:22.877066+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_v0WmZuTKcVByz9dRF9rCxVIv",
+          "function_name": "shell",
+          "arguments": {
+            "command": "python - <<'PY'\nfrom pathlib import Path\np=Path('django/forms/forms.py'); s=p.read_text()\nold='''    def _clean_fields(self):\n        for name, field in self.fields.items():\n            if field.disabled:\n                value = self.get_initial_for_field(field, name)\n            else:\n                value = self._field_data_value(field, self.add_prefix(name))\n            try:\n                if isinstance(field, FileField):\n                    initial = self.get_initial_for_field(field, name)\n                    value = field.clean(value, initial)\n                else:\n                    value = field.clean(value)\n'''\nnew='''    def _bound_items(self):\n        \"\"\"Yield (name, BoundField) pairs.\"\"\"\n        for name in self.fields:\n            yield name, self[name]\n\n    def _clean_fields(self):\n        for name, bf in self._bound_items():\n            field = bf.field\n            try:\n                if field.disabled:\n                    value = bf.initial\n                else:\n                    value = bf.data\n                if isinstance(field, FileField):\n                    value = field.clean(value, bf.initial)\n                else:\n                    value = field.clean(value)\n'''\nassert old in s\ns=s.replace(old,new)\nold2='''    @cached_property\n    def changed_data(self):\n        data = []\n        for name, field in self.fields.items():\n            data_value = self._field_data_value(field, self.add_prefix(name))\n            if not field.show_hidden_initial:\n                # Use the BoundField's initial as this is the value passed to\n                # the widget.\n                initial_value = self[name].initial\n            else:\n                initial_prefixed_name = self.add_initial_prefix(name)\n                hidden_widget = field.hidden_widget()\n                try:\n                    initial_value = field.to_python(\n                        self._widget_data_value(hidden_widget, initial_prefixed_name)\n                    )\n                except ValidationError:\n                    # Always assume data has changed if validation fails.\n                    data.append(name)\n                    continue\n            if field.has_changed(initial_value, data_value):\n                data.append(name)\n        return data\n'''\nnew2='''    @cached_property\n    def changed_data(self):\n        return [name for name, bf in self._bound_items() if bf._has_changed()]\n'''\nassert old2 in s\ns=s.replace(old2,new2)\np.write_text(s)\nPY\n# show imports and relevant\ngrep -n \"ValidationError\\|_bound_items\\|changed_data\" django/forms/forms.py django/forms/boundfield.py"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_v0WmZuTKcVByz9dRF9rCxVIv",
+            "content": "exit_code: 0\nstdout:\ndjango/forms/forms.py:7:from django.core.exceptions import NON_FIELD_ERRORS, ValidationError\ndjango/forms/forms.py:328:        either a simple string or an instance of ValidationError with its\ndjango/forms/forms.py:330:        `list` or `dict` or an instance of ValidationError with its\ndjango/forms/forms.py:337:        if not isinstance(error, ValidationError):\ndjango/forms/forms.py:338:            # Normalize to ValidationError and let its constructor\ndjango/forms/forms.py:340:            error = ValidationError(error)\ndjango/forms/forms.py:389:    def _bound_items(self):\ndjango/forms/forms.py:395:        for name, bf in self._bound_items():\ndjango/forms/forms.py:410:            except ValidationError as e:\ndjango/forms/forms.py:416:        except ValidationError as e:\ndjango/forms/forms.py:432:        called on every field. Any ValidationError raised by this method will\ndjango/forms/forms.py:440:        return bool(self.changed_data)\ndjango/forms/forms.py:443:    def changed_data(self):\ndjango/forms/forms.py:444:        return [name for name, bf in self._bound_items() if bf._has_changed()]\ndjango/forms/boundfield.py:4:from django.core.exceptions import ValidationError\ndjango/forms/boundfield.py:134:            except ValidationError:\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 8515,
+        "completion_tokens": 616,
+        "cached_tokens": 8100
+      }
+    },
+    {
+      "step_id": 13,
+      "timestamp": "2026-12-19T20:48:24.446580+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_uoz36kTTQV4Caiaa5i0H3xQN",
+          "function_name": "shell",
+          "arguments": {
+            "command": "python -m django test forms_tests.tests.test_forms --verbosity 1 2>&1 | tail -40; git diff --check; git diff --stat"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_uoz36kTTQV4Caiaa5i0H3xQN",
+            "content": "exit_code: 0\nstdout:\nTraceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/testbed/django/__main__.py\", line 6, in <module>\n    from django.core import management\n  File \"/testbed/django/core/management/__init__.py\", line 13, in <module>\n    from django.apps import apps\n  File \"/testbed/django/apps/__init__.py\", line 1, in <module>\n    from .config import AppConfig\n  File \"/testbed/django/apps/config.py\", line 7, in <module>\n    from django.utils.deprecation import RemovedInDjango41Warning\n  File \"/testbed/django/utils/deprecation.py\", line 5, in <module>\n    from asgiref.sync import sync_to_async\nModuleNotFoundError: No module named 'asgiref'\n django/forms/boundfield.py | 18 ++++++++++++++++++\n django/forms/forms.py      | 41 +++++++++++++----------------------------\n 2 files changed, 31 insertions(+), 28 deletions(-)\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 9430,
+        "completion_tokens": 58,
+        "cached_tokens": 8512
+      }
+    },
+    {
+      "step_id": 14,
+      "timestamp": "2026-12-19T20:48:27.447113+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_M0Wpld9BkjFONdb0nVzRYoHR",
+          "function_name": "shell",
+          "arguments": {
+            "command": "python - <<'PY'\nfrom pathlib import Path\np=Path('tests/forms_tests/tests/test_forms.py'); s=p.read_text()\nold=\"\"\"        self.assertEqual(form.errors, {})\n        self.assertEqual(form.cleaned_data, {'dt': now})\n\n    def test_datetime_changed_data_callable_with_microseconds(self):\n\"\"\"\nnew=\"\"\"        self.assertEqual(form.errors, {})\n        self.assertEqual(form.cleaned_data, {'dt': form['dt'].initial})\n\n    def test_datetime_changed_data_callable_with_microseconds(self):\n\"\"\"\nassert old in s\np.write_text(s.replace(old,new))\nPY\ngit diff --check; git diff"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_M0Wpld9BkjFONdb0nVzRYoHR",
+            "content": "exit_code: 0\nstdout:\ndiff --git a/django/forms/boundfield.py b/django/forms/boundfield.py\nindex 88adadb37d..5aee3cc70f 100644\n--- a/django/forms/boundfield.py\n+++ b/django/forms/boundfield.py\n@@ -1,6 +1,7 @@\n import datetime\n import re\n \n+from django.core.exceptions import ValidationError\n from django.forms.utils import flatatt, pretty_name\n from django.forms.widgets import Textarea, TextInput\n from django.utils.functional import cached_property\n@@ -120,6 +121,23 @@ class BoundField:\n         \"\"\"\n         return self.form._field_data_value(self.field, self.html_name)\n \n+    def _has_changed(self):\n+        \"\"\"Return True if data differs from initial.\"\"\"\n+        field = self.field\n+        if field.show_hidden_initial:\n+            hidden_widget = field.hidden_widget()\n+            initial_value = self.form._widget_data_value(\n+                hidden_widget, self.html_initial_name\n+            )\n+            try:\n+                initial_value = field.to_python(initial_value)\n+            except ValidationError:\n+                # Always assume data has changed if validation fails.\n+                return True\n+        else:\n+            initial_value = self.initial\n+        return field.has_changed(initial_value, self.data)\n+\n     def value(self):\n         \"\"\"\n         Return the value for this BoundField, using the initial value if\ndiff --git a/django/forms/forms.py b/django/forms/forms.py\nindex d14037bfe9..9a2dda2f8d 100644\n--- a/django/forms/forms.py\n+++ b/django/forms/forms.py\n@@ -386,16 +386,21 @@ class BaseForm:\n         self._clean_form()\n         self._post_clean()\n \n+    def _bound_items(self):\n+        \"\"\"Yield (name, BoundField) pairs.\"\"\"\n+        for name in self.fields:\n+            yield name, self[name]\n+\n     def _clean_fields(self):\n-        for name, field in self.fields.items():\n-            if field.disabled:\n-                value = self.get_initial_for_field(field, name)\n-            else:\n-                value = self._field_data_value(field, self.add_prefix(name))\n+        for name, bf in self._bound_items():\n+            field = bf.field\n             try:\n+                if field.disabled:\n+                    value = bf.initial\n+                else:\n+                    value = bf.data\n                 if isinstance(field, FileField):\n-                    initial = self.get_initial_for_field(field, name)\n-                    value = field.clean(value, initial)\n+                    value = field.clean(value, bf.initial)\n                 else:\n                     value = field.clean(value)\n                 self.cleaned_data[name] = value\n@@ -436,27 +441,7 @@ class BaseForm:\n \n     @cached_property\n     def changed_data(self):\n-        data = []\n-        for name, field in self.fields.items():\n-            data_value = self._field_data_value(field, self.add_prefix(name))\n-            if not field.show_hidden_initial:\n-                # Use the BoundField's initial as this is the value passed to\n-                # the widget.\n-                initial_value = self[name].initial\n-            else:\n-                initial_prefixed_name = self.add_initial_prefix(name)\n-                hidden_widget = field.hidden_widget()\n-                try:\n-                    initial_value = field.to_python(\n-                        self._widget_data_value(hidden_widget, initial_prefixed_name)\n-                    )\n-                except ValidationError:\n-                    # Always assume data has changed if validation fails.\n-                    data.append(name)\n-                    continue\n-            if field.has_changed(initial_value, data_value):\n-                data.append(name)\n-        return data\n+        return [name for name, bf in self._bound_items() if bf._has_changed()]\n \n     @property\n     def media(self):\ndiff --git a/tests/forms_tests/tests/test_forms.py b/tests/forms_tests/tests/test_forms.py\nindex e1567f12ce..640652f11f 100644\n--- a/tests/forms_tests/tests/test_forms.py\n+++ b/tests/forms_tests/tests/test_forms.py\n@@ -2120,7 +2120,7 @@ Password: <input type=\"password\" name=\"password\" required></li>\n \n         form = DateTimeForm({})\n         self.assertEqual(form.errors, {})\n-        self.assertEqual(form.cleaned_data, {'dt': now})\n+        self.assertEqual(form.cleaned_data, {'dt': form['dt'].initial})\n \n     def test_datetime_changed_data_callable_with_microseconds(self):\n         class DateTimeForm(forms.Form):\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 9758,
+        "completion_tokens": 365,
+        "cached_tokens": 9427
+      }
+    },
+    {
+      "step_id": 15,
+      "timestamp": "2026-12-19T20:48:29.724572+00:00",
+      "source": "agent",
+      "message": "",
+      "model_name": "gpt-5.6-luna",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_w4KAPLEaiynepoqu9O4gMjUM",
+          "function_name": "shell",
+          "arguments": {
+            "command": "python -m compileall -q django/forms tests/forms_tests/tests/test_forms.py && git status --short"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_w4KAPLEaiynepoqu9O4gMjUM",
+            "content": "exit_code: 0\nstdout:\n M django/forms/boundfield.py\n M django/forms/forms.py\n M tests/forms_tests/tests/test_forms.py\n\nstderr:\n"
+          }
+        ]
+      },
+      "metrics": {
+        "prompt_tokens": 11117,
+        "completion_tokens": 215,
+        "cached_tokens": 9755
+      }
+    },
+    {
+      "step_id": 16,
+      "timestamp": "2026-12-19T20:48:31.213679+00:00",
+      "source": "agent",
+      "message": "Implemented the BoundField-based form cleaning changes:\n\n- Added `BoundField._has_changed()` to encapsulate per-field change detection.\n- Added `BaseForm._bound_items()` for iterating over bound fields.\n- Updated `_clean_fields()` to obtain field data and initial values through `BoundField`.\n- Simplified `changed_data` to use `BoundField._has_changed()`.\n- Adjusted the datetime callable/disabled-field test to compare against `form['dt'].initial`.\n\nValidation: Python compilation and diff checks pass. Full tests were unavailable because `asgiref` is not installed.",
+      "model_name": "gpt-5.6-luna",
+      "metrics": {
+        "prompt_tokens": 11375,
+        "completion_tokens": 124,
+        "cached_tokens": 11114
+      }
+    },
+    {
+      "step_id": 17,
+      "timestamp": "2026-12-19T20:48:31.449052+00:00",
+      "source": "user",
+      "message": "Before submitting, review your own diff below against the issue. Look for cross-file problems: callers or tests that the change should have touched but didn't.\n\nReply with one line per real problem, each starting 'DEFECT:' and naming the file and what is wrong (for example a changed signature not updated at a call site, a missed test, a broken import). If you find nothing wrong, reply exactly 'NO DEFECT FOUND'. Do not list style nits.\n\nDiff:\ndiff --git a/django/forms/boundfield.py b/django/forms/boundfield.py\nindex 88adadb37d..5aee3cc70f 100644\n--- a/django/forms/boundfield.py\n+++ b/django/forms/boundfield.py\n@@ -1,6 +1,7 @@\n import datetime\n import re\n \n+from django.core.exceptions import ValidationError\n from django.forms.utils import flatatt, pretty_name\n from django.forms.widgets import Textarea, TextInput\n from django.utils.functional import cached_property\n@@ -120,6 +121,23 @@ class BoundField:\n         \"\"\"\n         return self.form._field_data_value(self.field, self.html_name)\n \n+    def _has_changed(self):\n+        \"\"\"Return True if data differs from initial.\"\"\"\n+        field = self.field\n+        if field.show_hidden_initial:\n+            hidden_widget = field.hidden_widget()\n+            initial_value = self.form._widget_data_value(\n+                hidden_widget, self.html_initial_name\n+            )\n+            try:\n+                initial_value = field.to_python(initial_value)\n+            except ValidationError:\n+                # Always assume data has changed if validation fails.\n+                return True\n+        else:\n+            initial_value = self.initial\n+        return field.has_changed(initial_value, self.data)\n+\n     def value(self):\n         \"\"\"\n         Return the value for this BoundField, using the initial value if\ndiff --git a/django/forms/forms.py b/django/forms/forms.py\nindex d14037bfe9..9a2dda2f8d 100644\n--- a/django/forms/forms.py\n+++ b/django/forms/forms.py\n@@ -386,16 +386,21 @@ class BaseForm:\n         self._clean_form()\n         self._post_clean()\n \n+    def _bound_items(self):\n+        \"\"\"Yield (name, BoundField) pairs.\"\"\"\n+        for name in self.fields:\n+            yield name, self[name]\n+\n     def _clean_fields(self):\n-        for name, field in self.fields.items():\n-            if field.disabled:\n-                value = self.get_initial_for_field(field, name)\n-            else:\n-                value = self._field_data_value(field, self.add_prefix(name))\n+        for name, bf in self._bound_items():\n+            field = bf.field\n             try:\n+                if field.disabled:\n+                    value = bf.initial\n+                else:\n+                    value = bf.data\n                 if isinstance(field, FileField):\n-                    initial = self.get_initial_for_field(field, name)\n-                    value = field.clean(value, initial)\n+                    value = field.clean(value, bf.initial)\n                 else:\n                     value = field.clean(value)\n                 self.cleaned_data[name] = value\n@@ -436,27 +441,7 @@ class BaseForm:\n \n     @cached_property\n     def changed_data(self):\n-        data = []\n-        for name, field in self.fields.items():\n-            data_value = self._field_data_value(field, self.add_prefix(name))\n-            if not field.show_hidden_initial:\n-                # Use the BoundField's initial as this is the value passed to\n-                # the widget.\n-                initial_value = self[name].initial\n-            else:\n-                initial_prefixed_name = self.add_initial_prefix(name)\n-                hidden_widget = field.hidden_widget()\n-                try:\n-                    initial_value = field.to_python(\n-                        self._widget_data_value(hidden_widget, initial_prefixed_name)\n-                    )\n-                except ValidationError:\n-                    # Always assume data has changed if validation fails.\n-                    data.append(name)\n-                    continue\n-            if field.has_changed(initial_value, data_value):\n-                data.append(name)\n-        return data\n+        return [name for name, bf in self._bound_items() if bf._has_changed()]\n \n     @property\n     def media(self):\ndiff --git a/tests/forms_tests/tests/test_forms.py b/tests/forms_tests/tests/test_forms.py\nindex e1567f12ce..640652f11f 100644\n--- a/tests/forms_tests/tests/test_forms.py\n+++ b/tests/forms_tests/tests/test_forms.py\n@@ -2120,7 +2120,7 @@ Password: <input type=\"password\" name=\"password\" required></li>\n \n         form = DateTimeForm({})\n         self.assertEqual(form.errors, {})\n-        self.assertEqual(form.cleaned_data, {'dt': now})\n+        self.assertEqual(form.cleaned_data, {'dt': form['dt'].initial})\n \n     def test_datetime_changed_data_callable_with_microseconds(self):\n         class DateTimeForm(forms.Form):\n"
+    },
+    {
+      "step_id": 18,
+      "timestamp": "2026-12-19T20:48:33.862493+00:00",
+      "source": "agent",
+      "message": "NO DEFECT FOUND",
+      "model_name": "gpt-5.6-luna",
+      "metrics": {
+        "prompt_tokens": 12575,
+        "completion_tokens": 252,
+        "cached_tokens": 11300
+      }
+    }
+  ],
+  "final_metrics": {
+    "total_prompt_tokens": 106545,
+    "total_completion_tokens": 3049,
+    "total_cached_tokens": 91292,
+    "total_steps": 18
+  }
+}
