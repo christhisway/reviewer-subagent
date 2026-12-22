@@ -23,8 +23,8 @@ Paired by task (each task's success rate across its attempts), with a bootstrap 
 | | B: self-review | C: reviewer |
 |---|---|---|
 | Diffs flagged with at least one defect (round 1) | 38% | 33% |
-| DEFECT lines raised (labelled) | 25 (24) | 23 (23) |
-| Flagged defects that were real (precision) | 96% | 61% |
+| DEFECT lines raised (labelled) | 25 (25) | 23 (23) |
+| Flagged defects that were real (precision) | 92% | 57% |
 | Real defects the author then fixed | 70% | 50% |
 | Rounds skipped for lack of budget | 0 | 18 |
 
@@ -49,9 +49,9 @@ Paired by task (each task's success rate across its attempts), with a bootstrap 
 | | B: self-review | C: reviewer |
 |---|---|---|
 | Diffs flagged with at least one defect (round 1) | 40% | 33% |
-| DEFECT lines raised (labelled) | 26 (25) | 23 (23) |
+| DEFECT lines raised (labelled) | 26 (26) | 23 (23) |
 | Flagged defects that were real (precision) | 92% | 70% |
-| Real defects the author then fixed | 82% | 73% |
+| Real defects the author then fixed | 78% | 73% |
 | Rounds skipped for lack of budget | 0 | 14 |
 
 ## held-out tasks: 200k vs 300k
