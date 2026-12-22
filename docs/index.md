@@ -104,69 +104,106 @@ The 300k budget was chosen after seeing held-out A's token use at 200k, but befo
 
 ## 6. Baseline
 
-PLACEHOLDER: A's held-out row at each budget, from results/summary.md.
-
 | Budget | A: success (20 tasks × 3) | Range across attempts | Median tokens / task | Hit the cap | Median wall time |
 |---|---|---|---|---|---|
-| 200k | [ ]% | [ ] | [ ] | [ ]% | [ ] |
-| 300k | [ ]% | [ ] | [ ] | [ ]% | [ ] |
+| 200k | 25% (15/60) | 20 to 30% | 166,351 | 33% | 1.3 min |
+| 300k | 28% (17/60) | 25 to 35% | 155,574 | 12% | 1.3 min |
 
-[One or two sentences: where A falls short on multi-file fixes, with one example from a trace.]
+A's solves are concentrated: at each budget it solved only 7 of the 20 tasks at least once, and never solved the other 13. One of the misses is the cross-file kind the hypothesis is about. On astropy-14369 the fix changes the CDS unit grammar in `cds.py`, and astropy builds that parser from a generated table, `cds_parsetab.py`, which it loads without checking it against the grammar. In 4 of A's 6 attempts the agent changed the grammar but left the table alone, and all 4 failed; the one A attempt that passed regenerated it.
 
 ## 7. Results
 
-PLACEHOLDER: everything in this section waits on the held-out runs (results/summary.md).
+All 360 held-out trials finished: 60 per version per budget, with no agent errors. Trials that failed before the agent ran (Docker build timeouts) or on a network failure talking to the model were left out and rerun; that affected 3 A trials at 200k (GitHub timeouts during Docker builds on Dec 18) and 14 B trials at 300k (during a VPN slowdown on Dec 19).
 
 ### Held-out comparison at 200k
 
 | Version | Success | Range across attempts | Median tokens / task | Median wall time | Avg review rounds | Hit the cap | Stopped for reserve |
 |---|---|---|---|---|---|---|---|
-| A: no review | [ ]% | [ ] | [ ] | [ ] | 0 | [ ]% | – |
-| B: self-review | [ ]% | [ ] | [ ] | [ ] | [ ] | [ ]% | [ ]% |
-| C: reviewer | [ ]% | [ ] | [ ] | [ ] | [ ] | [ ]% | [ ]% |
+| A: no review | 25% (15/60) | 20 to 30% | 166,351 | 1.3 min | 0 | 33% | – |
+| B: self-review | 27% (16/60) | 25 to 30% | 164,776 | 1.3 min | 0.97 | 33% | 52% |
+| C: reviewer | 25% (15/60) | 20 to 30% | 164,087 | 1.5 min | 0.97 | 32% | 52% |
 
 ### Held-out comparison at 300k
 
 | Version | Success | Range across attempts | Median tokens / task | Median wall time | Avg review rounds | Hit the cap | Stopped for reserve |
 |---|---|---|---|---|---|---|---|
-| A: no review | [ ]% | [ ] | [ ] | [ ] | 0 | [ ]% | – |
-| B: self-review | [ ]% | [ ] | [ ] | [ ] | [ ] | [ ]% | [ ]% |
-| C: reviewer | [ ]% | [ ] | [ ] | [ ] | [ ] | [ ]% | [ ]% |
+| A: no review | 28% (17/60) | 25 to 35% | 155,574 | 1.3 min | 0 | 12% | – |
+| B: self-review | 35% (21/60) | 30 to 40% | 204,176 | 1.7 min | 1.00 | 18% | 18% |
+| C: reviewer | 27% (16/60) | 20 to 35% | 230,168 | 1.7 min | 1.05 | 15% | 15% |
 
 ### Differences, paired by task
 
+Each task's success rate across its 3 attempts, compared task by task, with a bootstrap 95% interval over the 20 tasks.
+
 | Difference | 200k | 300k |
 |---|---|---|
-| C − A | [ ] points ([ ] to [ ]) | [ ] points ([ ] to [ ]) |
-| C − B | [ ] | [ ] |
-| B − A | [ ] | [ ] |
+| C − A | +0 points (−5 to +5) | −2 points (−10 to +8) |
+| C − B | −2 points (−10 to +5) | −8 points (−17 to −0) |
+| B − A | +2 points (−7 to +10) | +7 points (+2 to +13) |
+
+At 200k the three versions are indistinguishable. At 300k self-review is ahead of no review by 7 points, the only difference whose interval excludes zero, and the fresh reviewer is behind self-review. With six comparisons on 20 tasks, one interval just clearing zero could still be chance.
 
 ### Against the target
 
 | Goal | Needed | Got at 200k | Got at 300k | Met? |
 |---|---|---|---|---|
-| C vs A | ≥ [X + 20]% | [ ] | [ ] | [ ] |
-| C vs B | ≥ [d] points ahead | [ ] | [ ] | [ ] |
-| Same budget | every trial under its cap | [ ] | [ ] | [ ] |
+| C vs A | ≥ 45% at 200k, ≥ 48% at 300k (A + 20) | 25% | 27% | No |
+| C vs B | ≥ [d] points ahead | 2 points behind | 8 points behind | No |
+| Same budget | every trial under its cap | 176 of 180 (4 over by at most 1,204 tokens) | 180 of 180 | Nearly at 200k, yes at 300k |
 
 ### How good were the reviews?
 
-<!-- Label results/defects_to_label.csv by hand (real, fixed), rerun summarize.py, copy its Review quality tables. -->
+Every DEFECT line raised on a held-out task (97 in all) was labelled by hand against the patch it was raised on and the task's reference fix. A defect counts as real only if it is a genuine problem in the patch for this issue (see section 4).
 
 | | B at 200k | C at 200k | B at 300k | C at 300k |
 |---|---|---|---|---|
-| Diffs flagged with at least one defect | [ ]% | [ ]% | [ ]% | [ ]% |
-| Flagged defects that were real (precision) | [ ]% | [ ]% | [ ]% | [ ]% |
-| Real defects the author then fixed | [ ]% | [ ]% | [ ]% | [ ]% |
-| Fixes broken by a revision | [ ] | [ ] | [ ] | [ ] |
+| Diffs flagged with at least one defect | 38% | 33% | 40% | 33% |
+| Flagged defects that were real (precision) | 92% | 57% | 92% | 70% |
+| Real defects the author then fixed | 70% | 50% | 78% | 73% |
+| Fixes broken by a revision | 0 | 0 | 1 | 1 |
 
-![Pass rate and tokens per task for A, B and C at both budgets](assets/results.png)
+The two reviewers fail in different ways. Self-review is almost always right (47 of its 51 lines were real), but nearly half of its real defects (22 of 47) were missing regression tests, which can't change the result because the hidden tests replace the agent's own. The fresh reviewer flagged more behaviour bugs (26 of its 29 real defects), but 17 of its 46 lines were not real: claims that contradict the reference fix, demands for limitations the reference shares, or improvements the issue didn't ask for. It was also short of budget: its reviewer ran out of its 35k allowance and had to give a verdict early in 81% of reviews at 200k and 86% at 300k, and it skipped its second round 18 and 14 times.
 
-[Two or three sentences on the size of the differences, how much results varied across the 3 attempts, and whether the gap between versions changed between budgets.]
+### Did the revisions change anything?
+
+To see what a revision did on its own, every revised B and C patch (70 in all) was re-run through the task's tests twice: as it stood before the review and as submitted. All 70 submitted patches reproduced their original reward.
+
+| | Revised patches | fail → pass | pass → fail | unchanged |
+|---|---|---|---|---|
+| B at 200k | 17 | 0 | 0 | 17 |
+| C at 200k | 14 | 0 | 0 | 14 |
+| B at 300k | 21 | 2 | 1 | 18 |
+| C at 300k | 18 | 1 | 1 | 16 |
+
+Only 5 of 70 revisions changed the outcome, all at 300k. The 3 that turned a failure into a pass each followed a defect labelled real (two on astropy-14369 and django-11885 for B, one on django-11885 for C); the 2 that broke a passing patch each followed a defect labelled not real, which the author obeyed. Most flagged patches were wrong in a way one revision couldn't repair: all 14 revised C patches at 200k failed both before and after.
+
+<!-- PLACEHOLDER: chart of pass rate and tokens per task for A, B and C at both budgets (assets/results.png). -->
+
+Results varied by 5 to 15 points between attempts of the same version, about as much as the differences between versions, so a single attempt per task would not have been enough to compare them. Raising the budget from 200k to 300k helped B most (+8 points, interval +0 to +17), A slightly (+3) and C least (+2): with more room, fewer authors had to stop for the reserve (15 to 18% instead of 52%), but only self-review turned that room into solves.
 
 ## 8. One execution trace
 
-PLACEHOLDER: pick one held-out task where review mattered: the reviewer caught a cross-file miss that the author then fixed, the self-review approved a broken diff, or a revision broke a correct fix. Show the diff summary, the review lines, the revision, and the final reward, and link the Harbor trajectory.
+**Task:** astropy-14369, self-review (B) at 300k, attempt `s8yyiJH`. **Reward:** 1.0. Trajectory: `runs/held_out_B_self_review_300k__2026-12-19__15-26-24/astropy__astropy-14369__s8yyiJH/agent/trajectory.json`.
+
+1. **The author's patch.** After 207,589 tokens the author submitted a grammar change in `astropy/units/format/cds.py`, making division left-associative so `10+3J/m/s/kpc2` divides by each unit in turn, plus a test in `astropy/io/ascii/tests/test_cds.py`:
+
+   ```
+   division_of_units : DIVISION unit_expression
+                     | unit_expression DIVISION unit_expression
+                     | division_of_units DIVISION unit_expression
+   ```
+
+   It did not touch the generated parser table, `cds_parsetab.py`. Re-run through the task's tests, this patch fails: astropy loads the old table without checking it against the grammar, so the change never takes effect.
+
+2. **The review.** With 92,411 tokens left (more than the 71,430 reserved for review), the author reread its own diff in one request without tools (25,212 tokens) and replied:
+
+   > DEFECT: `astropy/units/format/cds_parsetab.py` was not regenerated after changing the CDS grammar, leaving the checked-in parser table inconsistent with `cds.py` and relying on runtime regeneration.
+
+   The reference fix regenerates the same file, so this is a real defect, and the cross-file kind the hypothesis is about.
+
+3. **The revision.** The author checked how astropy vendors its parser generator (`astropy/extern/ply`), wrote a short script that builds the table from the new grammar, and regenerated `cds_parsetab.py`. That revision used 52,289 tokens, more than twice the 23,810-token size of its conversation, and the agent hit the 300k cap right after regenerating the table, finishing at 285,090 tokens.
+
+4. **The result.** The submitted patch (`cds.py`, the regenerated `cds_parsetab.py` and the test) passes. This is one of the 3 revisions in the study that turned a failure into a pass. The same defect was flagged in 7 other astropy trials across B and C; it was left unfixed in 4 of them, and all 4 failed.
 
 ## 9. What this shows
 
@@ -174,8 +211,9 @@ PLACEHOLDER: did C meet the target at either budget? What the evidence supports,
 
 ### Trade-offs and limits
 - **Equal budget squeezes the author.** In B and C the author stops early to leave a reserve; report how often that happened and whether it cost solves A got. [from the "Stopped for reserve" column]
-- **The cap is checked before each request, not enforced exactly.** The check allows for the last request's input and output but not new tool output, so a trial can end slightly over its cap: [n] of 360 held-out trials did, by at most [x] tokens. [From results/trials.csv.]
+- **The cap is checked before each request, not enforced exactly.** The check allows for the last request's input and output but not new tool output, so a trial can end slightly over its cap: 4 of 360 held-out trials did, all at 200k, by at most 1,204 tokens (0.6%).
 - **A at 200k mostly ran one commit before the freeze** (see section 4); its cap check was slightly looser, which if anything favours A.
+- **B at 300k ran partly during a VPN slowdown.** 14 of its trials failed on infrastructure or the network and were rerun the same night; the other 46 completed normally.
 - **The second budget was added after seeing held-out A.** It was set before any held-out B or C run and applied to all three versions, but it wasn't in the original plan.
 - **Small sample:** 20 held-out tasks, so one task moves a version's success rate by 5 points; the paired intervals in section 7 show how uncertain each difference is.
 - **12 of 30 tasks are django;** results may not carry over to other repos or models.
