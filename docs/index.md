@@ -61,7 +61,7 @@ The agent is the one I built for the course (webp_leonscottkennedy in 590_agents
 | 300k tokens | A, B, C | 3 | 180 |
 
 ### What I measured
-Task success (Harbor reward), wall time, total tokens (author plus reviewer), review rounds, how often the author hit the cap, and how often it stopped early to leave tokens for review. From the review logs and traces: the share of diffs a review flagged, the reviewer's precision (share of flagged defects that were real, labelled by hand), and how often a real defect was then fixed. Trials that failed before the agent started (Docker builds timing out on downloads from GitHub) say nothing about the agent; they are left out and rerun.
+Task success (Harbor reward), wall time, total tokens (author plus reviewer), review rounds, how often the author hit the cap, and how often it stopped early to leave tokens for review. From the review logs and traces: the share of diffs a review flagged, the reviewer's precision (share of flagged defects that were real, labelled by hand), and how often a real defect was then fixed. A flagged defect counts as real only if it is a genuine problem in the patch for this issue; true statements about limitations the reference fix shares, or about improvements the issue didn't ask for, count as not real. Trials that failed before the agent started (Docker builds timing out on downloads from GitHub) say nothing about the agent; they are left out and rerun.
 
 ### Target
 C reaches at least [X + 20]% on the held-out tasks at the same token cap, where X is A's held-out success at that budget, and beats B by at least [d] points.
