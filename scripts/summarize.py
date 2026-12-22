@@ -318,7 +318,7 @@ def update_labels(path: Path, trials: list[Trial]) -> dict[tuple[str, int, str],
                 }
             )
     with path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, LABEL_FIELDS)
+        writer = csv.DictWriter(f, LABEL_FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     return {(row["trial"], int(row["round"]), row["defect"]): row for row in rows}
@@ -335,7 +335,7 @@ def main() -> None:
 
     with (out / "trials.csv").open("w", newline="") as f:
         names = [n for n in asdict(trials[0]) if n != "defects"] + ["solved", "tokens"]
-        writer = csv.DictWriter(f, names)
+        writer = csv.DictWriter(f, names, lineterminator="\n")
         writer.writeheader()
         for t in trials:
             row = {k: v for k, v in asdict(t).items() if k != "defects"}
