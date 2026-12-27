@@ -3,15 +3,11 @@ layout: default
 title: A second pair of eyes
 ---
 
-<!-- DRAFT (Dec 19). Sections 1-6 describe the method and are ready for your edits.
-     Everything marked PLACEHOLDER waits on the held-out runs (results/summary.md).
-     GitHub Pages: in the repo's Settings > Pages, set the source to the docs/ folder on main. -->
-
 # A second pair of eyes: does a reviewer sub-agent help on multi-file fixes?
 
-Jayden Webb · COMP 590H, Fall 2026 · [Code: link to the repo]
+Jayden Webb · COMP 590H, Fall 2026 · [Code](https://github.com/christhisway/j1-repo) · [Agent](https://github.com/christhisway/590_agents/tree/0aa1d3b)
 
-**In one line:** PLACEHOLDER (write last, from section 7).
+**In one line:** No. At the same token budget, a reviewer with a fresh context solved no more held-out tasks than no review at all (25% against 25% at 200k tokens, 27% against 28% at 300k), and it did no better than the agent rereading its own diff.
 
 ## 1. Question
 
@@ -21,14 +17,14 @@ Because every reviewer token comes out of the same budget as the author's, the a
 
 ## 2. Background
 
-- **Survey:** Wei et al. (2026), *Agentic Reasoning for Large Language Models*. Section 5.1 describes role-separated software teams (MetaGPT, ChatDev). Section 5.2.1 notes that cascading pipelines pass outputs downstream "with limited revision", and section 6.1 lists coding systems that split writing from testing or critique (AgentCoder, MapCoder).
-- **Original study:** [AgentCoder, or ChatDev's code-review phase: full citation]. [Two or three sentences on its finding, in your words, with its numbers once you've read it.]
-- **The counterpoint:** Self-Repair ("Is self-repair a silver bullet for code generation?", also in 6.1) [found that repair gains are limited mainly by the quality of the feedback; confirm when you read it]. That's the reason for condition B: if a second look from the same context isn't enough, a fresh context might give better feedback.
-- **The gap in the current agent:** PLACEHOLDER [from the held-out A traces: e.g. a changed signature not updated at its call sites, or a test file left untouched.]
+- **Original survey:** Wei et al. (2026), *Agentic Reasoning for Large Language Models*, describes software agents organized like a development team. Section 5.1 covers role-based systems such as MetaGPT and ChatDev, where separate agents take on jobs like architect, engineer or tester. Section 6.1 covers multi-agent coding: AgentCoder splits the work into sequential roles, and MapCoder has agents repeatedly generate, test, analyze and repair code. Section 5.2.1 adds a warning, that cascading pipelines pass outputs downstream "with limited revision". The idea I took from it is a separate reviewer whose feedback goes back to the author for revision.
+- **Original study:** ChatDev (Qian et al., 2024) builds small programs from a text description using a chain of agents with different roles. In its code-review step, a reviewer agent reads the programmer's code and the two go back and forth until it settles. The reviewer gets the code but not the conversation that produced it, which is close to the fresh context I give C's reviewer. ChatDev scored 0.395 on the authors' quality measure (completeness × executability × consistency), against 0.142 for a single-agent baseline, and taking away the agents' roles dropped it to 0.221. The review step on its own did less: programs that ran went from 74% to 81%, but quality only moved from 0.369 to 0.372. ChatDev also used about three times the single agent's tokens, and its quality measure doesn't check whether the code passes tests. So this project scores fixes with hidden tests and holds the token budget equal.
+- **The counterpoint:** Self-Repair (Olausson et al., 2024, also in section 6.1) asks whether a model fixing its own code beats spending the same budget on fresh attempts. The gains were often modest and sometimes absent, especially at small budgets. Feedback quality mattered most: GPT-4's repairs passed 33% of the time with its own feedback and 53% with feedback from human programmers. That's the reason for condition B. If a model is held back by its feedback on its own work, a reviewer with a fresh context might do better than the author rereading its diff. The paper improved feedback with a stronger model or a person, not with a fresh context, so that part is my guess to test.
+- **The gap in the current agent:** The baseline often fixes one file and misses the other. In 77 of A's 88 failed held-out attempts, the patch left out at least one file the reference fix changes (5 more were empty). That alone doesn't make a patch wrong, since 24 of A's 32 successful patches did the same and passed with a different fix. But sometimes the missing file is the whole problem. On django-14376, all 6 attempts renamed the deprecated MySQL settings `db` and `passwd` in `base.py` and never touched `client.py`, which still only read the old `db` option. All 3 hidden tests they failed cover `client.py`.
 
 ## 3. Hypothesis
 
-A reviewer with a fresh context (C) raises the pass rate over the current agent (A) on multi-file tasks, because cross-file mistakes are easier to spot from outside the author's long working context. It also beats same-budget self-review (B), because self-review shares the author's context and tends to repeat the author's assumptions. Because all three versions share one token cap, any gain has to survive the reviewer's tokens coming out of the author's; that is harder at 200k than at 300k.
+A reviewer with a fresh context (referred to as approach C) raises the pass rate over the current agent (approach A) on multi-file tasks, because cross-file mistakes are easier to spot from outside the author's long working context. It also beats same-budget self-review (approach B), because self-review shares the author's context and tends to repeat the author's assumptions. Because all three versions share one token cap, any gain has to survive the reviewer's tokens coming out of the author's; that is harder at 200k than at 300k.
 
 ## 4. Setup
 
@@ -61,10 +57,10 @@ The agent is the one I built for the course (webp_leonscottkennedy in 590_agents
 | 300k tokens | A, B, C | 3 | 180 |
 
 ### What I measured
-Task success (Harbor reward), wall time, total tokens (author plus reviewer), review rounds, how often the author hit the cap, and how often it stopped early to leave tokens for review. From the review logs and traces: the share of diffs a review flagged, the reviewer's precision (share of flagged defects that were real, labelled by hand), and how often a real defect was then fixed. A flagged defect counts as real only if it is a genuine problem in the patch for this issue; true statements about limitations the reference fix shares, or about improvements the issue didn't ask for, count as not real. Trials that failed before the agent started (Docker builds timing out on downloads from GitHub) say nothing about the agent; they are left out and rerun.
+Task success (Harbor reward), wall time, total tokens (author plus reviewer), review rounds, how often the author hit the cap, and how often it stopped early to leave tokens for review. From the review logs and traces: the share of diffs a review flagged, the reviewer's precision (share of flagged defects that were real; Claude suggested the labels, and I reviewed and confirmed them), and how often a real defect was then fixed. A flagged defect counts as real only if it is a genuine problem in the patch for this issue; true statements about limitations the reference fix shares, or about improvements the issue didn't ask for, count as not real. Trials that failed before the agent started (Docker builds timing out on downloads from GitHub) say nothing about the agent; they are left out and rerun.
 
 ### Target
-C reaches at least [X + 20]% on the held-out tasks at the same token cap, where X is A's held-out success at that budget, and beats B by at least [d] points.
+C beats A's held-out success by at least 20 points at the same token cap (so at least 45% at 200k and 48% at 300k), and beats B by at least 5 points.
 
 ## 5. What I changed
 
@@ -109,7 +105,7 @@ The 300k budget was chosen after seeing held-out A's token use at 200k, but befo
 | 200k | 25% (15/60) | 20 to 30% | 166,351 | 33% | 1.3 min |
 | 300k | 28% (17/60) | 25 to 35% | 155,574 | 12% | 1.3 min |
 
-A's solves are concentrated: at each budget it solved only 7 of the 20 tasks at least once, and never solved the other 13. One of the misses is the cross-file kind the hypothesis is about. On astropy-14369 the fix changes the CDS unit grammar in `cds.py`, and astropy builds that parser from a generated table, `cds_parsetab.py`, which it loads without checking it against the grammar. In 4 of A's 6 attempts the agent changed the grammar but left the table alone, and all 4 failed; the one A attempt that passed regenerated it.
+A's solves are concentrated: at each budget it solved only 7 of the 20 tasks at least once, and never solved the other 13. Like django-14376 in section 2, astropy-14369 is the cross-file kind of miss the hypothesis is about. There the fix changes the CDS unit grammar in `cds.py`, and astropy builds that parser from a generated table, `cds_parsetab.py`, which it loads without checking it against the grammar. In 4 of A's 6 attempts the agent changed the grammar but left the table alone, and all 4 failed; the one A attempt that passed regenerated it.
 
 ## 7. Results
 
@@ -148,12 +144,12 @@ At 200k the three versions are indistinguishable. At 300k self-review is ahead o
 | Goal | Needed | Got at 200k | Got at 300k | Met? |
 |---|---|---|---|---|
 | C vs A | ≥ 45% at 200k, ≥ 48% at 300k (A + 20) | 25% | 27% | No |
-| C vs B | ≥ [d] points ahead | 2 points behind | 8 points behind | No |
+| C vs B | ≥ 5 points ahead | 2 points behind | 8 points behind | No |
 | Same budget | every trial under its cap | 176 of 180 (4 over by at most 1,204 tokens) | 180 of 180 | Nearly at 200k, yes at 300k |
 
 ### How good were the reviews?
 
-Every DEFECT line raised on a held-out task (97 in all) was labelled by hand against the patch it was raised on and the task's reference fix. A defect counts as real only if it is a genuine problem in the patch for this issue (see section 4).
+Every DEFECT line raised on a held-out task (97 in all) was checked against the patch it was raised on and the task's reference fix. Claude suggested a label for each, and I then reviewed them, deciding 3 unclear ones myself and confirming the other 94. A defect counts as real only if it is a genuine problem in the patch for this issue (see section 4).
 
 | | B at 200k | C at 200k | B at 300k | C at 300k |
 |---|---|---|---|---|
@@ -181,7 +177,7 @@ Only 5 of 70 revisions changed the outcome, all at 300k. The 3 that turned a fai
 
 *Left: success rate on the 20 held-out tasks, with the whisker showing the range across the 3 attempts. Right: median tokens per task, author plus reviewer, against each budget's cap. Generated by `scripts/make_chart.py` from `results/trials.csv`.*
 
-Results varied by 5 to 15 points between attempts of the same version, about as much as the differences between versions, so a single attempt per task would not have been enough to compare them. Raising the budget from 200k to 300k helped B most (+8 points, interval +0 to +17), A slightly (+3) and C least (+2): with more room, fewer authors had to stop for the reserve (15 to 18% instead of 52%), but only self-review turned that room into solves.
+Results varied by 5 to 15 points between attempts of the same version, about as much as the differences between versions, so a single attempt per task would not have been enough to compare them. Raising the budget from 200k to 300k helped B most (+8 points, interval +0 to +17), A slightly (+3) and C least (+2): with more room, fewer authors had to stop for the reserve (15 to 18% instead of 52%), but only self-review's success rate rose noticeably.
 
 ## 8. One execution trace
 
@@ -209,10 +205,20 @@ Results varied by 5 to 15 points between attempts of the same version, about as 
 
 ## 9. What this shows
 
-PLACEHOLDER: did C meet the target at either budget? What the evidence supports, and what remains uncertain. Missing the target is fine if you explain why from the results and traces.
+**The reviewer missed its target at both budgets.** C needed to beat A by 20 points. It tied A at 200k and finished 2 points behind at 300k. The 95% intervals for C − A top out at +5 and +8 points, so a 20-point gain is very unlikely on tasks like these. It also needed to beat B by 5 points and finished behind B at both budgets, so the results don't support the hypothesis.
+
+**Why the reviewer didn't help.** The logs and re-tests point to three reasons:
+
+- **It rarely finished reviewing.** The reviewer starts without knowing the codebase, and in 81% of reviews at 200k and 86% at 300k it used up its 35k allowance and had to give a verdict early.
+- **Its advice was mixed.** 17 of its 46 defects weren't real, and the author couldn't always tell. On django-14631, the author followed one of them and broke a passing patch.
+- **Revisions rarely rescued a patch.** Of C's 32 revised patches, 1 went from fail to pass, 1 went from pass to fail, and 26 failed both before and after.
+
+**Self-review's lead is weaker than it looks.** At 300k B solved 21 trials to A's 17, the only gain over A whose interval excludes zero. But its revisions fixed 2 patches and broke 1, a net gain of one solve. Until the review, B's author runs exactly like A's except for the token reserve, so the other 3 solves are most likely run-to-run variation. B is promising, not proven.
+
+**What this supports.** On these tasks, a fresh-context reviewer with a 35k allowance cost more and solved no more: at 300k, C used about 781k tokens per solved trial, against 568k for A and 554k for B. That fits the background studies, where ChatDev's review step barely moved quality and Self-Repair was held back by weak feedback. It doesn't show that fresh-context review can't work. A reviewer with room to finish wasn't tested, and 20 tasks are too few to rule out a gain of a few points.
 
 ### Trade-offs and limits
-- **Equal budget squeezes the author.** In B and C the author stops early to leave a reserve; report how often that happened and whether it cost solves A got. [from the "Stopped for reserve" column]
+- **Equal budget squeezes the author.** In B and C the author stops early to leave a reserve; that happened in 52% of trials at 200k and 15 to 18% at 300k. At 200k it doesn't seem to have cost many solves: C solved 16% of the trials where it stopped early, and A solved 18% on the same tasks (for B, 26% against 25%). At 300k too few trials stopped early (9 to 11 per version) to tell.
 - **The cap is checked before each request, not enforced exactly.** The check allows for the last request's input and output but not new tool output, so a trial can end slightly over its cap: 4 of 360 held-out trials did, all at 200k, by at most 1,204 tokens (0.6%).
 - **A at 200k mostly ran one commit before the freeze** (see section 4); its cap check was slightly looser, which if anything favours A.
 - **B at 300k ran partly during a VPN slowdown.** 14 of its trials failed on infrastructure or the network and were rerun the same night; the other 46 completed normally.
@@ -220,14 +226,16 @@ PLACEHOLDER: did C meet the target at either budget? What the evidence supports,
 - **Small sample:** 20 held-out tasks, so one task moves a version's success rate by 5 points; the paired intervals in section 7 show how uncertain each difference is.
 - **12 of 30 tasks are django;** results may not carry over to other repos or models.
 - **One model only.**
-- **Defect labels are my own judgment,** checked against the code and each task's reference fix.
+- **Defect labels are a judgment call.** They were suggested by Claude from the code and each task's reference fix, then reviewed and confirmed by me. No second person labelled them independently.
 
 ## 10. Next steps
-- PLACEHOLDER
-- PLACEHOLDER
+- **Give the reviewer room to finish.** Most of C's reviews were cut off at 35k tokens, and on dev they ran to 40k to 68k when left to explore. The next test is a larger reviewer allowance, with the total budget raised equally for all three versions, on new held-out tasks because I've now studied these 20 closely. If C still doesn't beat A, the short allowance wasn't the main problem.
+- **Start every version from the same author patch.** Here each version ran its own author, so run-to-run variation was mixed in with the effect of review. Running the author once per attempt, then branching into no review, self-review and reviewer, would remove most of that noise. With more tasks, it would also show whether self-review's 7-point lead at 300k is real.
 
 ## References
-- Wei et al. (2026). *Agentic Reasoning for Large Language Models.* arXiv:2601.12538.
-- [Original study: AgentCoder / ChatDev / MetaGPT]
-- [Self-Repair]
-- [Harbor; SWE-bench Verified]
+- **Survey:** Wei, T., Li, T.-W., Liu, Z., et al. (2026). *Agentic Reasoning for Large Language Models.* [arXiv:2601.12538](https://arxiv.org/abs/2601.12538).
+- **Original study (ChatDev):** Qian, C., Liu, W., Liu, H., Chen, N., Dang, Y., Li, J., Yang, C., Chen, W., Su, Y., Cong, X., Xu, J., Li, D., Liu, Z., & Sun, M. (2024). ChatDev: Communicative Agents for Software Development. *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)*, 15174–15186. [doi:10.18653/v1/2024.acl-long.810](https://doi.org/10.18653/v1/2024.acl-long.810).
+- **Self-Repair:** Olausson, T. X., Inala, J. P., Wang, C., Gao, J., & Solar-Lezama, A. (2024). Is Self-Repair a Silver Bullet for Code Generation? *International Conference on Learning Representations (ICLR 2024)*. [arXiv:2306.09896](https://arxiv.org/abs/2306.09896).
+- **SWE-bench:** Jimenez, C. E., Yang, J., Wettig, A., Yao, S., Pei, K., Press, O., & Narasimhan, K. (2024). SWE-bench: Can Language Models Resolve Real-World GitHub Issues? *International Conference on Learning Representations (ICLR 2024)*. [arXiv:2310.06770](https://arxiv.org/abs/2310.06770).
+- **SWE-bench Verified:** Chowdhury, N., Aung, J., Chan, J. S., et al. (2024, August 13). *Introducing SWE-bench Verified.* OpenAI. [openai.com/index/introducing-swe-bench-verified](https://openai.com/index/introducing-swe-bench-verified/).
+- **Harbor:** Harbor Framework Team (2026). *Harbor: A framework for evaluating and optimizing agents and models in container environments* (version 0.24.0) [Computer software]. [doi:10.5281/zenodo.20953922](https://doi.org/10.5281/zenodo.20953922).
