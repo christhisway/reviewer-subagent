@@ -49,7 +49,7 @@ the six smaller repos plus 4 django.
 - Held out: 20 tasks x 3 versions x 2 budgets x 3 attempts = 360 trials.
 
 ## Layout
-- docs/: the writeup (index.md, served by GitHub Pages) and the slide outline
+- docs/: the writeup (index.md, served by GitHub Pages) and the talk slides (slides.pdf)
 - tasks/: the dev and held-out task lists
 - jobs/: Harbor job configs, one per version, split and budget
 - src/review.py: a copy of the review step the agent imports

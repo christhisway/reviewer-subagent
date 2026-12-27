@@ -5,7 +5,7 @@ title: A second pair of eyes
 
 # A second pair of eyes: does a reviewer sub-agent help on multi-file fixes?
 
-Jayden Webb · COMP 590H, Fall 2026 · [Code](https://github.com/christhisway/reviewer-subagent) · [Agent](https://github.com/christhisway/590_agents/tree/0aa1d3b)
+Jayden Webb · COMP 590H, Fall 2026 · [Code](https://github.com/christhisway/reviewer-subagent) · [Agent](https://github.com/christhisway/590_agents/tree/0aa1d3b) · [Slides](slides.pdf)
 
 **In one line:** No. At the same token budget, a reviewer with a fresh context solved no more held-out tasks than no review at all (25% against 25% at 200k tokens, 27% against 28% at 300k), and it did no better than the agent rereading its own diff.
 
