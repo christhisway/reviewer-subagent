@@ -59,9 +59,10 @@ the six smaller repos plus 4 django.
 - runs/: Harbor's output for every run, with agent trajectories and review logs
 
 ## Running the comparison
-You need Docker, uv, and a `.env` in 590_agents with a model key. Put this repo next to
-`590_agents/` (checked out at 0aa1d3b) and the course evals repo, named `evals/` or
-`agent_evals/`. Then, from this folder:
+You need Docker, uv, and a `.env` in 590_agents with a model key. Clone this repo into
+a folder named `j1-repo` (the job configs write there), next to `590_agents/` (checked out
+at 0aa1d3b) and the course evals repo, named `evals/` or `agent_evals/`. Then, from
+`j1-repo/`:
 
     bash scripts/run_job.sh held_out_C_reviewer "" --print-config   # free preview
     bash scripts/run_job.sh held_out_C_reviewer                     # 60 trials, billable

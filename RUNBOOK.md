@@ -1,22 +1,23 @@
-# Runbook: start the idea 2 runs (updated Nov 30)
+# Runbook: running the comparison
 
-Commands follow the course evals/ repo (Harbor 0.24.0, LocalCliAgent adapter).
-Job configs were checked against Harbor 0.24.0's source, not run.
+Commands follow the course evals/ repo (Harbor 0.24.0, LocalCliAgent adapter). The job
+configs in jobs/ are the ones the results came from.
 
 ## 0. Layout
-Put the three folders side by side:
+Put the three folders side by side. The job configs write to ../j1-repo/runs, so this
+folder has to be called j1-repo:
 
-    590_agents/   your agent, with .env holding your UNC key and deployment
+    git clone https://github.com/christhisway/reviewer-subagent.git j1-repo
+    git clone https://github.com/christhisway/590_agents.git
+    git -C 590_agents checkout heldout-frozen     # the agent the held-out runs used
+
+    590_agents/   the agent, with .env holding your key and endpoint (see .env.example)
     evals/        the course agent_evals repo
     j1-repo/      this folder
 
-In every jobs/*.yaml, replace the three placeholders. One sed does all six files:
-
-    cd j1-repo/jobs
-    sed -i '' 's/YOUR_AGENT/your-agent-name/; s#openai/YOUR_DEPLOYMENT#openai/your-deployment#; s/YOUR_TOKEN_CAP/200000/' *.yaml
-
-(On Linux drop the '' after -i. 200000 is only an example; pick a cap your agent
-rarely hits on A, so B and C have room to spend on review.)
+The configs are filled in for my agent (webp_leonscottkennedy) and deployment
+(openai/gpt-5.6-luna). To use others, change `agent` and `model_name` in jobs/*.yaml. The
+token cap is TOKEN_CAP in the same files: 200000, or 300000 in the _300k jobs.
 
 ## 1. Before the first run
 - Docker Desktop running, with at least 8 GB memory for 2 parallel tasks.
@@ -45,8 +46,8 @@ the x86_64 platform forced, or Docker can't find the SWE-bench images:
     uv run --locked harbor run -d swebench-verified@1.0 \
       -i django__django-11333 -k 1 --n-concurrent 1 --env docker \
       --agent eval_adapters.local:LocalCliAgent \
-      --ak agent=YOUR_AGENT --ak package_path=../590_agents \
-      --ak env_file=../590_agents/.env --model openai/YOUR_DEPLOYMENT \
+      --ak agent=webp_leonscottkennedy --ak package_path=../590_agents \
+      --ak env_file=../590_agents/.env --model openai/gpt-5.6-luna \
       --ae REVIEW_MODE=none --jobs-dir ../j1-repo/runs
 
 Check in `uv run --locked harbor view ../j1-repo/runs` that the trial has a
@@ -62,9 +63,8 @@ the job file (summarize.py relies on that), and prints the wall time. From j1-re
     bash scripts/run_job.sh dev_A_no_review               # 10 trials
     bash scripts/run_job.sh held_out_A_no_review          # 60 trials (20 x 3)
 
-The held-out run can go overnight. Its pass rate is the [X] in the Research question draft.
-If it's near 0% or near 100%, there's no room to show a difference: swap tasks from the
-71-task pool before running B and C.
+The held-out run took about an hour. A solved 25% of it, which leaves room to show a
+difference in either direction.
 
 ## 5. B and C
 
@@ -75,8 +75,8 @@ If it's near 0% or near 100%, there's no room to show a difference: swap tasks f
     bash scripts/run_job.sh held_out_B_self_review
     bash scripts/run_job.sh held_out_C_reviewer
 
-Short on time: pass 2 as the attempts argument (bash scripts/run_job.sh held_out_C_reviewer 2)
-and say so in the writeup. Use the same count for all three held-out conditions.
+For fewer attempts, pass the number as the second argument (bash scripts/run_job.sh
+held_out_C_reviewer 2). Use the same count for all three held-out conditions.
 To preview any job for free, add --print-config: bash scripts/run_job.sh dev_A_no_review "" --print-config
 
 ## 6. Results (free)
